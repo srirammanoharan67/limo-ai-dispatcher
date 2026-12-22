@@ -5,6 +5,7 @@ import hmac
 import json
 import logging
 import os
+import re
 import secrets
 import time
 from collections import defaultdict, deque
@@ -73,6 +74,58 @@ class Message(BaseModel):
     form: dict | None = None
     auto_send: bool = False
 
+
+def _booking_contact_missing(req, cfg, dec, review=None):
+    """Validate customer details and required trip locations before booking."""
+    form = req.get("form") or {}
+    review = review or {}
+
+    def clean(value):
+        return str(value or "").strip()
+
+    name = clean(
+        req.get("from_name")
+        or form.get("name")
+        or review.get("customer_name")
+        or review.get("name")
+    )
+
+    email = clean(
+        req.get("from_email")
+        or form.get("email")
+        or review.get("email")
+    )
+
+    phone = clean(
+        req.get("from_phone")
+        or form.get("phone")
+        or review.get("phone")
+    )
+
+    digits = digits_for(phone, cfg["country_code"])
+
+    missing = []
+
+    if not name:
+        missing.append("name")
+
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        missing.append("valid email")
+
+    # digits_for() normalizes local numbers to the configured country code.
+    # Accept international numbers in the normal 11-15 digit range.
+    if not (digits and digits.isdigit() and 11 <= len(digits) <= 15):
+        missing.append("valid phone number")
+
+    if not clean(dec.get("pickup")):
+        missing.append("pickup location")
+
+    # Non-airport trips are hourly rentals in the current pricing engine,
+    # so drop-off is optional. Airport trips require a destination.
+    if dec.get("is_airport") and not clean(dec.get("drop")):
+        missing.append("airport destination")
+
+    return name, email, digits, missing
 
 def _limit(request: Request, per_minute=30):
     ip = request.client.host if request.client else "?"
@@ -415,13 +468,32 @@ def api_decide(msg: Message, request: Request):
             json.loads(json.dumps(_public(dec), default=str))
         )
 
-    if msg.auto_send and dec["action"] == "quote" and not email:
-        dec["needs_email"] = True
+    booking_missing = []
+
+    if msg.auto_send and dec["action"] == "quote":
+        customer_name, email, digits, booking_missing = (
+            _booking_contact_missing(req, cfg, dec)
+        )
+
+        if not email:
+            dec["needs_email"] = True
+
+        if booking_missing:
+            dec["needs_booking_details"] = booking_missing
+        else:
+            req["from_name"] = customer_name
+            req["from_email"] = email
+            req["from_phone"] = digits
 
     is_new = False
     existing = {}
 
-    if msg.auto_send and dec["action"] == "quote" and email:
+    if (
+        msg.auto_send
+        and dec["action"] == "quote"
+        and email
+        and not booking_missing
+    ):
         _send_limit(request, [email.lower(), digits])
 
         hold = bookings.hold_hours(
@@ -751,26 +823,23 @@ def approve_manual_review(
                 "The request has been returned to the pending queue.",
             )
 
-        form = req.get("form") or {}
-        email = (
-            req.get("from_email")
-            or form.get("email")
-            or review.get("email")
-            or ""
-        ).strip()
-
-        digits = digits_for(
-            req.get("from_phone") or form.get("phone") or review.get("phone") or "",
-            cfg["country_code"],
+        customer_name, email, digits, booking_missing = (
+            _booking_contact_missing(req, cfg, dec, review)
         )
 
-        if not email:
-            bookings.release_manual_review(review_id)
+        if booking_missing:
             raise HTTPException(
                 409,
-                "The customer email address is missing. Update the request "
-                "with a valid email before approving it.",
+                "Cannot approve this request. Missing or invalid details: "
+                + ", ".join(booking_missing)
+                + ". Update the request before approving it. "
+                "The request has been returned to the pending queue.",
             )
+
+        # Use the validated details for booking, payment links and notifications.
+        req["from_name"] = customer_name
+        req["from_email"] = email
+        req["from_phone"] = digits
 
         hold = bookings.hold_hours(
             cfg["limits"].get("hold_hours", 24)
