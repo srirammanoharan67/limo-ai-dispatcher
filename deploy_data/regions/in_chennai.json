@@ -1,0 +1,186 @@
+{
+ "key": "in_chennai",
+ "name": "Chennai & nearby, India",
+ "data_dir": "in_chennai",
+ "currency": "INR",
+ "symbol": "₹",
+ "money_style": "in",
+ "date_style": "in",
+ "country_code": "91",
+ "business": {
+  "name": "Chennai Limo & Cabs",
+  "whatsapp": "",
+  "email": "",
+  "upi_id": "yourname@upi"
+ },
+ "_comment_business": "EDIT: real business name, WhatsApp number (with country code), email and UPI ID. While upi_id says yourname@upi the message says payment details will be shared instead.",
+ "surcharge": {
+  "label": "Driver allowance",
+  "pct": 10
+ },
+ "deposit": {
+  "label": "Advance to confirm the booking",
+  "standard": 1000,
+  "half_services": [],
+  "half_on_peak": true
+ },
+ "peak_saturday_months": [],
+ "balance": {
+  "mode": "trip_day",
+  "text": "The balance is payable on the trip day before pickup."
+ },
+ "limits": {
+  "max_passengers": 30,
+  "airport_max_passengers": 14,
+  "big_total": 150000,
+  "hold_hours": 24
+ },
+ "airport": {
+  "label": "Chennai International Airport (MAA)",
+  "includes": "Airport transfers are charged at a flat rate, one way."
+ },
+ "outstation": "escalate",
+ "strict_trailing_city": false,
+ "outside_words": [
+  "bangalore",
+  "bengaluru",
+  "hyderabad",
+  "mumbai",
+  "delhi",
+  "kolkata",
+  "coimbatore",
+  "madurai",
+  "kochi",
+  "mysore",
+  "mysuru",
+  "pune",
+  "goa",
+  "ooty",
+  "pondicherry",
+  "tirupati"
+ ],
+ "ask_under21": false,
+ "under21_note": "",
+ "ac_choice": true,
+ "hourly_notes": [
+  "Extra time beyond the booked hours is billed at the hourly rate plus driver allowance.",
+  "Tolls, parking and state permit charges are extra unless mentioned in this quote."
+ ],
+ "conduct_note": "Smoking and drinking alcohol inside the vehicle are not allowed.",
+ "payment_mode": "upi",
+ "trip_types": [
+  {
+   "value": "Wedding",
+   "label": "Wedding"
+  },
+  {
+   "value": "Birthday",
+   "label": "Birthday / family function"
+  },
+  {
+   "value": "Corporate",
+   "label": "Corporate / office trip"
+  },
+  {
+   "value": "Airport",
+   "label": "Airport transfer"
+  },
+  {
+   "value": "Tour",
+   "label": "Temple / sightseeing tour"
+  },
+  {
+   "value": "Other",
+   "label": "Other"
+  }
+ ],
+ "areas": [
+  {
+   "name": "Chennai",
+   "lat": 13.0827,
+   "lon": 80.2707,
+   "radius_km": 30,
+   "aliases": [
+    "Tambaram",
+    "Avadi",
+    "Ambattur",
+    "Poonamallee",
+    "Pallavaram",
+    "Chromepet",
+    "Guindy",
+    "Anna Nagar",
+    "T Nagar",
+    "Adyar",
+    "Velachery",
+    "Sholinganallur",
+    "Porur",
+    "Thiruvanmiyur",
+    "Kelambakkam",
+    "Medavakkam",
+    "Perungudi",
+    "Nungambakkam",
+    "Kodambakkam",
+    "OMR",
+    "ECR",
+    "Madhavaram",
+    "Red Hills"
+   ]
+  },
+  {
+   "name": "Chengalpattu",
+   "lat": 12.6819,
+   "lon": 79.9888,
+   "radius_km": 15,
+   "aliases": [
+    "Maraimalai Nagar",
+    "Singaperumal Koil"
+   ]
+  },
+  {
+   "name": "Mahabalipuram",
+   "lat": 12.6269,
+   "lon": 80.1927,
+   "radius_km": 12,
+   "aliases": [
+    "Mamallapuram"
+   ]
+  },
+  {
+   "name": "Kanchipuram",
+   "lat": 12.8342,
+   "lon": 79.7036,
+   "radius_km": 12,
+   "aliases": [
+    "Kancheepuram"
+   ]
+  },
+  {
+   "name": "Sriperumbudur",
+   "lat": 12.9675,
+   "lon": 79.9418,
+   "radius_km": 10,
+   "aliases": []
+  },
+  {
+   "name": "Tiruvallur",
+   "lat": 13.1431,
+   "lon": 79.9084,
+   "radius_km": 12,
+   "aliases": [
+    "Thiruvallur"
+   ]
+  }
+ ],
+ "labels": {
+  "sedan_4_ac": "Sedan (4 seats, AC)",
+  "suv_7_ac": "SUV (7 seats, AC, e.g. Innova)",
+  "tempo_12_ac": "Tempo Traveller (12 seats, AC)",
+  "tempo_12_nonac": "Tempo Traveller (12 seats, Non-AC)",
+  "tempo_14_ac": "Tempo Traveller (14 seats, AC)",
+  "tempo_14_nonac": "Tempo Traveller (14 seats, Non-AC)",
+  "minibus_20_ac": "Mini bus (20 seats, AC)",
+  "minibus_20_nonac": "Mini bus (20 seats, Non-AC)",
+  "bus_30_ac": "Coach (30 seats, AC)",
+  "bus_30_nonac": "Coach (30 seats, Non-AC)"
+ }
+}

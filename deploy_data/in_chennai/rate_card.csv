@@ -1,0 +1,11 @@
+vehicle_class,seats,hourly_rate,min_hours_weekday,min_hours_weekend,min_hours_peak,airport_flat_rate,ac
+sedan_4_ac,4,300,4,4,6,1200,yes
+suv_7_ac,7,500,4,4,6,1900,yes
+tempo_12_ac,12,800,4,6,8,3200,yes
+tempo_12_nonac,12,680,4,6,8,2800,no
+tempo_14_ac,14,900,4,6,8,3500,yes
+tempo_14_nonac,14,760,4,6,8,3000,no
+minibus_20_ac,20,1400,4,6,8,,yes
+minibus_20_nonac,20,1150,4,6,8,,no
+bus_30_ac,30,1900,4,6,8,,yes
+bus_30_nonac,30,1550,4,6,8,,no

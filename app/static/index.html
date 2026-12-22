@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Book a vehicle</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f5f4;--card:#fff;--ink:#17201e;--mut:#62706c;--line:#dfe6e3;--acc:#0f766e;--acc2:#0d9488;--accbg:rgba(15,118,110,.1);--ok:#15803d;--bad:#b91c1c;--warn:#b45309;--esc:#6d28d9;--wa:#16a34a;--shadow:0 1px 2px rgba(0,0,0,.05),0 8px 24px rgba(15,40,35,.06)}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1514;--card:#182120;--ink:#e8efed;--mut:#94a3a0;--line:#2a3735;--acc:#2dd4bf;--acc2:#5eead4;--accbg:rgba(45,212,191,.12);--ok:#4ade80;--bad:#f87171;--warn:#fbbf24;--esc:#a78bfa;--shadow:none}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+header.top{max-width:1120px;margin:0 auto;padding:18px 16px 0;display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:12px}.logo{width:42px;height:42px;border-radius:12px;background:var(--acc);display:grid;place-items:center;font-size:22px}
+.brand b{display:block;font-size:18px;line-height:1.2}.brand small{color:var(--mut)}
+.tabs{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.tabs button{border:0;background:transparent;color:var(--mut);padding:8px 14px;border-radius:9px;font:inherit;font-weight:600;cursor:pointer}
+.tabs button.on{background:var(--acc);color:#fff}@media(prefers-color-scheme:dark){.tabs button.on{color:#06201c}}
+.status{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px}.st{padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut);background:var(--card)}
+.st.on{color:var(--ok);border-color:var(--ok)}.status a{color:var(--acc);font-weight:600;text-decoration:none}
+main.layout{max-width:1120px;margin:0 auto;padding:18px 16px 60px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){main.layout{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:var(--shadow)}
+.card h2{margin:0 0 14px;font-size:17px;display:flex;align-items:center;gap:10px}.n{width:26px;height:26px;border-radius:50%;background:var(--accbg);color:var(--acc);display:grid;place-items:center;font-size:13px;font-weight:700}
+.field{margin:0 0 14px}.field:last-child{margin-bottom:0}.field>label,.lab{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:0 0 6px}
+input,select,textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--acc);outline-offset:1px;border-color:transparent}select option{background:var(--card);color:var(--ink)}
+input:-webkit-autofill{-webkit-box-shadow:0 0 0 1000px var(--bg) inset;-webkit-text-fill-color:var(--ink)}textarea{min-height:64px;resize:vertical}
+.field.err input,.field.err select{border-color:var(--bad)}.field.err>label,.field.err>.lab{color:var(--bad)}
+.row{display:flex;gap:12px}.row>*{flex:1;min-width:0}@media(max-width:520px){.row.wrap{flex-direction:column;gap:0}}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 13px;border-radius:99px;font:inherit;font-size:14px;cursor:pointer}
+.chip:hover{border-color:var(--acc)}.chip.on{background:var(--accbg);border-color:var(--acc);color:var(--acc);font-weight:600}.chips.small .chip{padding:5px 11px;font-size:13px}
+.types{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}@media(max-width:520px){.types{grid-template-columns:repeat(2,1fr)}}
+.type{border:1px solid var(--line);background:var(--bg);border-radius:13px;padding:12px 8px;text-align:center;cursor:pointer;font:inherit;color:var(--ink);font-size:13px}
+.type span{display:block;font-size:24px;margin-bottom:2px}.type.on{border-color:var(--acc);background:var(--accbg);color:var(--acc);font-weight:600}
+.time{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.step{display:flex;align-items:center;border:1px solid var(--line);border-radius:11px;overflow:hidden;background:var(--bg)}
+.step button{width:46px;height:44px;border:0;background:transparent;color:var(--acc);font-size:22px;cursor:pointer}.step input{border:0;text-align:center;font-size:17px;font-weight:600;border-radius:0;background:transparent;padding:0;min-width:0}
+.step input::-webkit-inner-spin-button{display:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:11px;overflow:hidden}.seg label{margin:0;cursor:pointer}.seg input{display:none}
+.seg span{display:block;padding:10px 22px;font-weight:600;color:var(--mut);font-size:14px}.seg input:checked+span{background:var(--acc);color:#fff}@media(prefers-color-scheme:dark){.seg input:checked+span{color:#06201c}}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 18px;border:0;border-radius:12px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer;text-decoration:none}
+@media(prefers-color-scheme:dark){.btn{color:#06201c}}.btn.big{width:100%;padding:15px;font-size:16px}.btn[disabled]{opacity:.6;cursor:wait}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line);font-weight:600;padding:9px 14px;font-size:14px}.btn.wa{background:var(--wa);color:#fff}
+.loc{margin-bottom:12px}.note{margin-top:8px;padding:9px 12px;border-radius:10px;font-size:13px;display:none}.note.ok{display:block;background:rgba(34,197,94,.13)}.note.bad{display:block;background:rgba(239,68,68,.13)}.note.info{display:block;background:var(--accbg)}
+.check{display:flex;gap:10px;align-items:flex-start;font-size:14px;margin:6px 0 16px}.check input{width:auto;margin-top:4px}
+aside.side{position:sticky;top:14px}@media(max-width:900px){aside.side{position:static}}
+.sum dl{margin:0;display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px}.sum dt{color:var(--mut)}.sum dd{margin:0;font-weight:600;text-align:right;overflow-wrap:anywhere}.sum dd.empty{color:var(--mut);font-weight:400}
+.badge{display:inline-block;padding:3px 12px;border-radius:99px;color:#fff;font-weight:700;font-size:12px;letter-spacing:.04em;text-transform:uppercase}
+.head{font-size:19px;font-weight:700;margin:8px 0 2px}.mut{color:var(--mut);font-size:13px}
+table.price{border-collapse:collapse;width:100%;margin:12px 0}.price td{padding:8px 0;border-bottom:1px solid var(--line)}.price td:last-child{text-align:right;font-variant-numeric:tabular-nums}.price tr.tot td{font-size:18px;font-weight:700;border-bottom:0}
+.tag{font-size:12px;border:1px solid var(--line);border-radius:8px;padding:2px 8px;margin:0 4px 4px 0;display:inline-block}
+.panel{border-radius:12px;padding:12px 14px;margin:12px 0;font-size:14px;background:rgba(34,197,94,.12)}.panel div{margin-top:3px}
+pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:14px;font:13px/1.55 ui-monospace,SFMono-Regular,Consolas,monospace;overflow-x:auto;margin:6px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 0}details.adv{margin-top:6px}details.adv summary{cursor:pointer;color:var(--mut);font-size:13px}
+.empty-state{text-align:center;color:var(--mut);padding:18px 6px}.empty-state .big{font-size:38px}
+</style></head><body>
+<header class="top">
+ <div class="brand"><div class="logo">🚐</div><div><b id="biz">Book a vehicle</b><small>Get a price and book in a minute</small></div></div>
+ <div class="tabs" id="tabs"></div>
+</header>
+
+<main class="layout">
+<form id="form" autocomplete="on" onsubmit="return false">
+ <section class="card">
+  <h2><span class="n">1</span>Trip details</h2>
+  <div class="field"><span class="lab">What is the trip for?</span><div class="types" id="types"></div></div>
+  <div class="row wrap">
+   <div class="field" id="fDate"><label for="date">Date</label><input id="date" type="date">
+    <div class="chips small" id="dateChips" style="margin-top:8px"></div></div>
+  </div>
+  <div class="field" id="fTime"><span class="lab">Pickup time</span>
+   <div class="time"><select id="th" aria-label="Hour"><option value="">Hour</option></select><select id="tm" aria-label="Minutes"></select><select id="tp" aria-label="AM or PM"><option>AM</option><option>PM</option></select></div>
+   <div class="chips small" id="timeChips" style="margin-top:8px"></div></div>
+  <div class="row wrap">
+   <div class="field" id="fPax"><label for="pax">Passengers</label>
+    <div class="step"><button type="button" id="paxM" aria-label="Fewer">−</button><input id="pax" type="number" min="1" max="100" inputmode="numeric" placeholder="0"><button type="button" id="paxP" aria-label="More">+</button></div></div>
+   <div class="field" id="hoursBox"><label for="hours">How many hours?</label><input id="hours" type="number" min="1" max="24" step="0.5" inputmode="decimal" placeholder="e.g. 8">
+    <div class="chips small" id="hourChips" style="margin-top:8px"></div></div>
+  </div>
+  <div class="field" id="acBox"><span class="lab">Vehicle type</span>
+   <div class="seg"><label><input type="radio" name="ac" value="ac" checked><span>❄️ AC</span></label><label><input type="radio" name="ac" value="nonac"><span>Non-AC</span></label></div></div>
+  <div class="field" id="u21Box"><label for="under21">Is anyone under 21 on board?</label><select id="under21"><option value="no">No</option><option value="yes">Yes</option></select></div>
+ </section>
+
+ <section class="card">
+  <h2><span class="n">2</span>Pickup and drop</h2>
+  <button class="btn ghost loc" id="loc" type="button">📍 Use my current location</button>
+  <div class="note" id="locStatus"></div>
+  <div class="field" id="fAddr" style="margin-top:12px"><label for="addr" id="addrLabel">Pickup address or place</label><input id="addr" placeholder="e.g. 12, 2nd Main Road, Adyar"></div>
+  <div class="field"><label for="city">Pickup city / area</label><input id="city" list="cities" autocomplete="off"><datalist id="cities"></datalist></div>
+  <div class="row wrap">
+   <div class="field"><label for="drop">Drop location (optional)</label><input id="drop" placeholder="e.g. Central Railway Station"></div>
+   <div class="field"><label for="dropcity">Drop city (if different)</label><input id="dropcity" list="cities" autocomplete="off"></div>
+  </div>
+ </section>
+
+ <section class="card">
+  <h2><span class="n">3</span>Your details</h2>
+  <div class="row wrap"><div class="field"><label for="name">Name</label><input id="name" autocomplete="name"></div>
+   <div class="field"><label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="98765 43210"></div></div>
+  <div class="field"><label for="email">Email (your quote and booking details are sent here)</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+  <div class="field"><label for="notes">Anything else we should know? (optional)</label><textarea id="notes"></textarea></div>
+  <p class="mut" style="margin:4px 0 14px">If your trip is possible, we book it and <b>email you the details automatically</b>.</p>
+  <button class="btn big" id="go" type="button">Get my quote</button>
+
+ </section>
+</form>
+
+<aside class="side">
+ <div class="card sum"><h2 style="margin-bottom:10px">Your trip</h2><dl id="sumList"></dl></div>
+ <div class="card" id="out"><div class="empty-state"><div class="big">🧾</div>Fill in the trip and press <b>Get my quote</b>.<br>Your price will appear here.</div></div>
+</aside>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ICON={Wedding:'💍',Birthday:'🎂',Corporate:'💼',Airport:'✈️',Tour:'🛕',Other:'✨','Night out':'🌃','Concert / show':'🎤','Wine tour':'🍷',Prom:'🎓'};
+let REGIONS=[],R=null,EVENT='',lastReply='';
+
+// ---------- small helpers
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;      // local date (not UTC)
+const addDays=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
+const nextDow=dow=>{const d=addDays(1);while(d.getDay()!==dow)d.setDate(d.getDate()+1);return d};
+const nice=s=>s?new Date(s+'T00:00').toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'}):'';
+function getTime(){const h=$('th').value;return h?`${h}:${$('tm').value} ${$('tp').value}`:''}
+function setTime(h12,m,ap){$('th').value=String(h12);$('tm').value=pad(m);$('tp').value=ap;sync()}
+function set24(t){if(!t)return;let[h,m]=t.split(':').map(Number);setTime(h%12||12,m,h<12?'AM':'PM')}
+
+// ---------- build static controls
+for(let h=1;h<=12;h++)$('th').insertAdjacentHTML('beforeend',`<option>${h}</option>`);
+for(let m=0;m<60;m+=5)$('tm').insertAdjacentHTML('beforeend',`<option>${pad(m)}</option>`);
+[[6,0,'AM'],[9,0,'AM'],[12,0,'PM'],[4,0,'PM'],[8,0,'PM']].forEach(([h,m,a])=>{
+ const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=`${h}:${pad(m)} ${a}`;b.onclick=()=>setTime(h,m,a);$('timeChips').appendChild(b)});
+[['Tomorrow',()=>addDays(1)],['This Saturday',()=>nextDow(6)],['This Sunday',()=>nextDow(0)],['In a week',()=>addDays(7)]].forEach(([t,f])=>{
+ const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=t;b.onclick=()=>{$('date').value=iso(f());sync()};$('dateChips').appendChild(b)});
+[4,6,8,10,12].forEach(h=>{const b=document.createElement('button');b.type='button';b.className='chip';b.textContent=h+' h';b.onclick=()=>{$('hours').value=h;sync()};$('hourChips').appendChild(b)});
+$('date').min=iso(new Date());
+$('paxM').onclick=()=>{$('pax').value=Math.max(1,(+$('pax').value||2)-1);sync()};
+$('paxP').onclick=()=>{$('pax').value=Math.min(100,(+$('pax').value||0)+1);sync()};
+
+// ---------- region + trip types
+function chipsOn(container,test){[...container.children].forEach(c=>c.classList.toggle('on',test(c)))}
+function setEvent(v){EVENT=v;chipsOn($('types'),c=>c.dataset.v===v);const a=v==='Airport';$('hoursBox').style.display=a?'none':'';
+ $('addrLabel').textContent=a?'Pickup address or place (home, hotel… or the airport)':'Pickup address or place';sync()}
+function setRegion(key,keep){
+ R=REGIONS.find(r=>r.key===key)||REGIONS[0];chipsOn($('tabs'),c=>c.dataset.k===R.key);$('biz').textContent=R.business;
+ $('cities').innerHTML=R.cities.map(c=>`<option>${esc(c)}</option>`).join('');if(!keep)$('city').value=R.default_city;
+ $('types').innerHTML=R.trip_types.map(t=>`<button type="button" class="type" data-v="${esc(t.value)}"><span>${ICON[t.value]||'🚐'}</span>${esc(t.label)}</button>`).join('');
+ [...$('types').children].forEach(b=>b.onclick=()=>setEvent(b.dataset.v));
+ $('u21Box').style.display=R.ask_under21?'':'none';$('acBox').style.display=R.ac_choice?'':'none';
+ setEvent(R.trip_types[0].value)}
+// ---------- live summary
+function sync(){
+ document.querySelectorAll('.err').forEach(e=>e.classList.remove('err'));
+ const t=R&&R.trip_types.find(x=>x.value===EVENT);const air=EVENT==='Airport';
+ const rows=[['Trip',t?t.label:''],['Date',nice($('date').value)],['Pickup time',getTime()],['Passengers',$('pax').value],
+  air?null:['Hours',$('hours').value?$('hours').value+' hours':''],R&&R.ac_choice?['Vehicle',document.querySelector('input[name=ac]:checked').value==='ac'?'AC':'Non-AC']:null,
+  ['Pickup',[$('addr').value,$('city').value].filter(Boolean).join(', ')],['Drop',[$('drop').value,$('dropcity').value].filter(Boolean).join(', ')]].filter(Boolean);
+ $('sumList').innerHTML=rows.map(([k,v])=>`<dt>${k}</dt><dd class="${v?'':'empty'}">${v?esc(v):'—'}</dd>`).join('')}
+$('form').addEventListener('input',sync);$('form').addEventListener('change',sync);
+
+// ---------- "Use my current location"
+function say(msg,kind){const s=$('locStatus');s.className='note '+kind;s.textContent=msg}
+async function applyPoint(lat,lon,approx){
+ let place=null;
+ if(!approx){try{place=await (await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=17&addressdetails=1&lat=${lat}&lon=${lon}`)).json()}catch(e){}}
+ const a=place&&place.address||{};const guess=a.city||a.town||a.village||a.suburb||a.state_district||'';
+ const res=await (await fetch(`/api/locate?lat=${lat}&lon=${lon}`)).json();
+ const tail=approx?' (approximate, from your internet connection. Please type your exact street address)':'';
+ if(!approx)$('addr').value=place&&place.display_name?place.display_name.split(',').slice(0,3).join(',').trim():`Current location (${lat.toFixed(5)}, ${lon.toFixed(5)})`;
+ if(res.in_service_area){if(res.region!==R.key)setRegion(res.region,true);$('city').value=res.city;say(`✅ You are in ${res.city}. We serve this area, so you can book${tail}.`,'ok')}
+ else{$('city').value=guess||'Outside service area';const n=res.nearest;say(`❌ Your location is outside our service areas (nearest: ${n.city}, about ${n.km} km away)${tail}.`,'bad')}
+ sync()}
+async function ipFallback(){for(const u of ['https://ipwho.is/','https://ipapi.co/json/']){try{const j=await (await fetch(u)).json();
+ if(typeof j.latitude==='number'&&typeof j.longitude==='number'){await applyPoint(j.latitude,j.longitude,true);return true}}catch(e){}}return false}
+$('loc').onclick=()=>{say('Finding your location… allow the permission if your browser asks.','info');
+ const fail=async why=>{say('Exact location is not available ('+why+'). Trying an approximate location…','info');
+  if(!(await ipFallback()))say('Could not find your location ('+why+'). Please type the address and pick the city from the list.','bad')};
+ if(!navigator.geolocation){fail('this browser has no location feature');return}
+ navigator.geolocation.getCurrentPosition(p=>applyPoint(p.coords.latitude,p.coords.longitude,false),
+  e=>fail(e.code===1?'permission blocked for this site':e.code===3?'it took too long':'the browser could not work out where you are'),{enableHighAccuracy:false,timeout:12000,maximumAge:60000})};
+
+// ---------- ask for a quote
+const HEAD={quote:['Good news, we can do this trip','var(--ok)'],ask_customer:['We need a few more details','var(--warn)'],decline:["Sorry, we can't take this trip",'var(--bad)'],
+ escalate:['Our team will contact you','var(--esc)'],ignore:['Nothing to do','var(--mut)']};
+const MISS={date:'fDate',time:'fTime',passengers:'fPax',pickup:'fAddr',hours:'hoursBox'};
+const NEED={date:'Date',time:'Pickup time',passengers:'Passengers',pickup:'Pickup address',hours:'Hours'};
+function render(d){
+ const [title,color]=HEAD[d.action]||HEAD.ignore;lastReply=d.draft_reply||'';
+ let h=`<span class="badge" style="background:${color}">${d.action==='quote'?'Quote':d.action==='ask_customer'?'Details needed':d.action==='decline'?'Not possible':'We will call you'}</span><div class="head">${title}</div>`;
+ if(d.action==='quote'){
+  h+=`<p style="margin:12px 0 0"><b>${esc(d.vehicle_label||d.vehicle_class)}</b></p>
+  <table class="price">${d.breakdown.map(b=>`<tr class="${b.bold?'tot':''}"><td>${esc(b.label)}</td><td>${esc(b.display)}</td></tr>`).join('')}</table>`}
+ if(d.missing&&d.missing.length){h+=`<p class="mut">Please fill in: ${d.missing.map(m=>`<span class="tag">${esc(NEED[m]||m)}</span>`).join('')}</p>`;
+  d.missing.forEach(m=>{const f=$(MISS[m]);if(f)f.classList.add('err')});const f=document.querySelector('.err');if(f)f.scrollIntoView({block:'center'})}
+ if(d.booking_id){
+  const dl=d.delivery||{},em=dl.email,wa=dl.whatsapp;
+  const why=x=>x.status==='skipped'?x.detail:'it could not be sent right now';
+  const statusLine=d.booking_status==='confirmed'?'is already confirmed.':d.booking_status==='payment_review'?'needs payment review. Please do not pay again.':'created.';
+  const holdLine=d.booking_status==='confirmed'||d.booking_status==='payment_review'?'':' We are holding the vehicle for you until the advance is paid.';
+  h+=`<div class="panel"><b>Booking ${esc(d.booking_id)} ${statusLine}</b>${holdLine}
+   <div>${em&&em.status==='sent'?'Email sent to '+esc(em.detail):em&&em.status==='skipped'?esc(em.detail):'Email not sent: '+esc(em?why(em):'no email service')+'. Use the WhatsApp button below.'}</div>${wa&&wa.status==='sent'?'<div>WhatsApp message sent.</div>':''}</div>`;
+  if(d.pay_link)h+=`<div class="actions"><a class="btn" target="_blank" rel="noopener" href="${esc(d.pay_link)}">Pay the advance</a>${d.pay_link_full?`<a class="btn ghost" target="_blank" rel="noopener" href="${esc(d.pay_link_full)}">Pay the full amount</a>`:''}</div>`}
+ if(d.needs_email)h+=`<div class="panel" style="background:rgba(245,158,11,.14)"><b>Add your email address to book this trip.</b> We then hold the vehicle and email you the details and payment links.</div>`;
+ if(d.links&&d.links.whatsapp&&d.action!=='ask_customer')h+=`<div class="actions"><a class="btn wa" target="_blank" rel="noopener" href="${esc(d.links.whatsapp)}">💬 Send on WhatsApp</a></div>
+  <p class="mut" style="margin:6px 0 0">WhatsApp opens with the message ready. Just press send.</p>`;
+ if(lastReply&&d.action!=='ask_customer')h+=`<details class="adv" ${d.action==='quote'?'':'open'}><summary>View the message</summary><pre class="msg">${esc(lastReply)}</pre>
+  <div class="actions"><button class="btn ghost" id="cp" type="button">Copy message</button></div></details>`;
+ $('out').innerHTML=h;
+ const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(lastReply);cp.textContent='Copied ✔'}catch(e){cp.textContent='Select the text and copy'}};
+ if(window.innerWidth<900)$('out').scrollIntoView({block:'start'})}
+
+$('go').onclick=async()=>{
+ const btn=$('go');btn.disabled=true;btn.textContent='Checking…';$('out').innerHTML='<div class="empty-state"><div class="big">⏳</div>Working out your price…</div>';
+ const notes=$('notes').value.trim(),air=EVENT==='Airport';
+ const payload={region:R.key,from_name:$('name').value,from_email:$('email').value,from_phone:$('phone').value,subject:'Web booking request',
+  body:notes||'Web form booking request',auto_send:true,
+  form:{event_type:EVENT,date:$('date').value,pickup_time:getTime(),passengers:$('pax').value,hours:air?'':$('hours').value,
+        pickup_location:$('addr').value.trim(),pickup_city:$('city').value.trim(),drop_location:$('drop').value.trim(),drop_city:$('dropcity').value.trim(),
+        under21:R.ask_under21?$('under21').value:'no',ac:R.ac_choice?document.querySelector('input[name=ac]:checked').value:'',message:notes}};
+ try{
+  const r=await fetch('/api/decide',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!r.ok){const j=await r.json();$('out').innerHTML=`<b>Sorry:</b> ${esc(typeof j.detail==='string'?j.detail:JSON.stringify(j.detail))}`}
+  else render(await r.json())
+ }catch(e){$('out').innerHTML='<b>Could not reach the server.</b> Is the app still running?'}
+ btn.disabled=false;btn.textContent='Get my quote'};
+
+// ---------- start-up
+fetch('/api/regions').then(r=>r.json()).then(rs=>{rs.sort((a,b)=>(b.key==='in_chennai')-(a.key==='in_chennai'));REGIONS=rs;
+ $('tabs').innerHTML=rs.map(r=>`<button type="button" data-k="${r.key}">${esc(r.name.split(' &')[0])}</button>`).join('');
+ [...$('tabs').children].forEach(b=>b.onclick=()=>setRegion(b.dataset.k));
+ setRegion(rs.find(r=>r.key==='in_chennai')?'in_chennai':rs[0].key)});
+</script></body></html>

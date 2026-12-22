@@ -1,0 +1,190 @@
+{
+ "key": "in_bangalore",
+ "name": "Bangalore & nearby, India",
+ "data_dir": "in_bangalore",
+ "currency": "INR",
+ "symbol": "₹",
+ "money_style": "in",
+ "date_style": "in",
+ "country_code": "91",
+ "business": {
+  "name": "Bangalore Limo & Cabs",
+  "whatsapp": "",
+  "email": "",
+  "upi_id": "yourname@upi"
+ },
+ "_comment_business": "EDIT: real business name, WhatsApp number (with country code), email and UPI ID. While upi_id says yourname@upi the message says payment details will be shared instead.",
+ "surcharge": {
+  "label": "Driver allowance",
+  "pct": 10
+ },
+ "deposit": {
+  "label": "Advance to confirm the booking",
+  "standard": 1000,
+  "half_services": [],
+  "half_on_peak": true
+ },
+ "peak_saturday_months": [],
+ "balance": {
+  "mode": "trip_day",
+  "text": "The balance is payable on the trip day before pickup."
+ },
+ "limits": {
+  "max_passengers": 30,
+  "airport_max_passengers": 14,
+  "big_total": 150000,
+  "hold_hours": 24
+ },
+ "airport": {
+  "label": "Kempegowda International Airport (BLR)",
+  "includes": "Airport transfers are charged at a flat rate, one way."
+ },
+ "outstation": "escalate",
+ "strict_trailing_city": false,
+ "outside_words": [
+  "chennai",
+  "hyderabad",
+  "mumbai",
+  "delhi",
+  "kolkata",
+  "coimbatore",
+  "madurai",
+  "kochi",
+  "mysore",
+  "mysuru",
+  "pune",
+  "goa",
+  "ooty",
+  "pondicherry",
+  "tirupati"
+ ],
+ "ask_under21": false,
+ "under21_note": "",
+ "ac_choice": true,
+ "hourly_notes": [
+  "Extra time beyond the booked hours is billed at the hourly rate plus driver allowance.",
+  "Tolls, parking and state permit charges are extra unless mentioned in this quote."
+ ],
+ "conduct_note": "Smoking and drinking alcohol inside the vehicle are not allowed.",
+ "payment_mode": "upi",
+ "trip_types": [
+  {
+   "value": "Wedding",
+   "label": "Wedding"
+  },
+  {
+   "value": "Birthday",
+   "label": "Birthday / family function"
+  },
+  {
+   "value": "Corporate",
+   "label": "Corporate / office trip"
+  },
+  {
+   "value": "Airport",
+   "label": "Airport transfer"
+  },
+  {
+   "value": "Tour",
+   "label": "Temple / sightseeing tour"
+  },
+  {
+   "value": "Other",
+   "label": "Other"
+  }
+ ],
+ "areas": [
+  {
+   "name": "Bangalore",
+   "lat": 12.9716,
+   "lon": 77.5946,
+   "radius_km": 30,
+   "aliases": [
+    "Bengaluru",
+    "Koramangala",
+    "Indiranagar",
+    "Jayanagar",
+    "HSR Layout",
+    "Whitefield",
+    "Electronic City",
+    "Marathahalli",
+    "Hebbal",
+    "Yelahanka",
+    "Banashankari",
+    "JP Nagar",
+    "BTM Layout",
+    "Malleshwaram",
+    "Rajajinagar",
+    "Kengeri",
+    "Bommanahalli",
+    "Sarjapur Road",
+    "Bannerghatta Road",
+    "MG Road",
+    "Hennur",
+    "KR Puram",
+    "Mahadevapura"
+   ]
+  },
+  {
+   "name": "Devanahalli",
+   "lat": 13.2257,
+   "lon": 77.71,
+   "radius_km": 10,
+   "aliases": [
+    "Kempegowda International Airport",
+    "BLR Airport"
+   ]
+  },
+  {
+   "name": "Hoskote",
+   "lat": 13.0707,
+   "lon": 77.7982,
+   "radius_km": 10,
+   "aliases": []
+  },
+  {
+   "name": "Nelamangala",
+   "lat": 13.099,
+   "lon": 77.394,
+   "radius_km": 10,
+   "aliases": []
+  },
+  {
+   "name": "Doddaballapur",
+   "lat": 13.2957,
+   "lon": 77.5377,
+   "radius_km": 10,
+   "aliases": []
+  },
+  {
+   "name": "Anekal",
+   "lat": 12.711,
+   "lon": 77.695,
+   "radius_km": 10,
+   "aliases": [
+    "Attibele"
+   ]
+  },
+  {
+   "name": "Ramanagara",
+   "lat": 12.7217,
+   "lon": 77.281,
+   "radius_km": 12,
+   "aliases": [
+    "Bidadi"
+   ]
+  }
+ ],
+ "labels": {
+  "sedan_4_ac": "Sedan (4 seats, AC)",
+  "suv_7_ac": "SUV (7 seats, AC, e.g. Innova)",
+  "tempo_12_ac": "Tempo Traveller (12 seats, AC)",
+  "tempo_12_nonac": "Tempo Traveller (12 seats, Non-AC)",
+  "tempo_14_ac": "Tempo Traveller (14 seats, AC)",
+  "tempo_14_nonac": "Tempo Traveller (14 seats, Non-AC)",
+  "minibus_20_ac": "Mini bus (20 seats, AC)",
+  "minibus_20_nonac": "Mini bus (20 seats, Non-AC)",
+  "bus_30_ac": "Coach (30 seats, AC)",
+  "bus_30_nonac": "Coach (30 seats, Non-AC)"
+ }
+}

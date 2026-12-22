@@ -1,0 +1,1 @@
+booking_id,customer_id,vehicle_id,vehicle_class,service_type,start,end,passengers,billed_hours,pickup,total,deposit,status,created_at

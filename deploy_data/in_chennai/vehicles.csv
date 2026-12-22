@@ -1,0 +1,18 @@
+vehicle_id,vehicle_class,make_model,color,seats,has_bar,airport_ok
+V-IN-01,sedan_4_ac,Sedan,white,4,no,yes
+V-IN-02,sedan_4_ac,Sedan,white,4,no,yes
+V-IN-03,sedan_4_ac,Sedan,white,4,no,yes
+V-IN-04,sedan_4_ac,Sedan,white,4,no,yes
+V-IN-05,suv_7_ac,SUV,white,7,no,yes
+V-IN-06,suv_7_ac,SUV,white,7,no,yes
+V-IN-07,suv_7_ac,SUV,white,7,no,yes
+V-IN-08,tempo_12_ac,Tempo Traveller,white,12,no,yes
+V-IN-09,tempo_12_ac,Tempo Traveller,white,12,no,yes
+V-IN-10,tempo_12_nonac,Tempo Traveller,white,12,no,yes
+V-IN-11,tempo_12_nonac,Tempo Traveller,white,12,no,yes
+V-IN-12,tempo_14_ac,Tempo Traveller,white,14,no,yes
+V-IN-13,tempo_14_nonac,Tempo Traveller,white,14,no,yes
+V-IN-14,minibus_20_ac,Mini bus,white,20,no,no
+V-IN-15,minibus_20_nonac,Mini bus,white,20,no,no
+V-IN-16,bus_30_ac,Coach,white,30,no,no
+V-IN-17,bus_30_nonac,Coach,white,30,no,no

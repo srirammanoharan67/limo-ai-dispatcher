@@ -1,0 +1,12 @@
+.git
+.env
+.venv
+venv
+__pycache__
+.pytest_cache
+output
+tests
+check
+*.zip
+data/requests_eval.jsonl
+data/

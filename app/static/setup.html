@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setup · Limo Dispatcher</title>
+<style>
+:root{color-scheme:light dark;--bg:#f2f5f4;--card:#fff;--ink:#17201e;--mut:#62706c;--line:#dfe6e3;--acc:#0f766e;--ok:#15803d;--bad:#b91c1c;--warn:#b45309}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1514;--card:#182120;--ink:#e8efed;--mut:#94a3a0;--line:#2a3735;--acc:#2dd4bf;--ok:#4ade80;--bad:#f87171;--warn:#fbbf24}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;background:var(--bg);color:var(--ink)}
+main{max-width:760px;margin:0 auto;padding:28px 16px 60px}h1{margin:0 0 4px;font-size:26px}a{color:var(--acc)}
+.sub{color:var(--mut);margin:0 0 22px}.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin-bottom:16px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+h2{margin:0 0 2px;font-size:18px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.pill{font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;border:1px solid var(--line);color:var(--mut)}
+.pill.on{color:var(--ok);border-color:var(--ok)}.hint{color:var(--mut);font-size:13px;margin:2px 0 12px}
+label{display:block;font-size:12px;font-weight:600;color:var(--mut);margin:12px 0 4px}
+input,select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);font:inherit}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}select option{background:var(--card);color:var(--ink)}
+.row{display:flex;gap:12px}.row>*{flex:1;min-width:0}@media(max-width:560px){.row{flex-direction:column;gap:0}}
+button{padding:10px 16px;border:0;border-radius:10px;background:var(--acc);color:#fff;font:inherit;font-weight:600;cursor:pointer}
+@media(prefers-color-scheme:dark){button{color:#06201c}}button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}.msg{font-size:13px;padding:6px 10px;border-radius:8px;display:none}
+.msg.ok{display:inline-block;color:var(--ok);background:rgba(34,197,94,.12)}.msg.bad{display:inline-block;color:var(--bad);background:rgba(239,68,68,.12)}
+details{margin-top:10px}summary{cursor:pointer;color:var(--acc);font-size:13px;font-weight:600}ol{margin:8px 0 0 18px;padding:0;color:var(--mut);font-size:13px}li{margin:3px 0}
+.banner{padding:12px 14px;border-radius:12px;background:rgba(239,68,68,.12);color:var(--bad);display:none;margin-bottom:16px}
+</style></head><body><main>
+<h1>Setup</h1>
+<p class="sub">Connect your email, WhatsApp and payments here. Nothing to edit by hand. <a href="/">← Back to the booking page</a></p>
+<div class="banner" id="banner"></div>
+
+<section class="card">
+ <h2>📧 Email to customers <span class="pill" id="pEmail">not connected</span></h2>
+ <p class="hint">Every booking is emailed to the customer automatically.</p>
+ <label>Email service</label>
+ <select id="provider"><option value="brevo">Brevo: free, works online and on your PC (recommended)</option><option value="smtp">Gmail: works on your PC only</option></select>
+ <div id="brevo">
+  <div class="row"><div><label>Brevo API key</label><input id="BREVO_API_KEY" type="password" placeholder="xkeysib-…" autocomplete="new-password"></div>
+   <div><label>Your sender email (verified in Brevo)</label><input id="BREVO_SENDER_EMAIL" placeholder="you@gmail.com" autocomplete="off"></div></div>
+  <details><summary>How do I get these?</summary><ol>
+   <li>Sign up at <b>brevo.com</b>. A free plan is available; sending limits and account approval can vary.</li>
+   <li>Open <b>Senders, Domains &amp; Dedicated IPs → Senders → Add a sender</b>, add your Gmail address and click the link Brevo emails you.</li>
+   <li>Open <b>SMTP &amp; API → API keys → Generate a new API key</b> and copy it here.</li>
+   <li>Brevo may take a little while to approve a new account for sending.</li></ol></details></div>
+ <div id="smtp" style="display:none">
+  <div class="row"><div><label>Gmail address</label><input id="SMTP_USER" placeholder="you@gmail.com" autocomplete="off"></div>
+   <div><label>App password</label><input id="SMTP_PASSWORD" type="password" placeholder="16-letter app password" autocomplete="new-password"></div></div>
+  <input id="SMTP_HOST" type="hidden" value="smtp.gmail.com"><input id="SMTP_PORT" type="hidden" value="587">
+  <details><summary>How do I get a Gmail app password?</summary><ol>
+   <li>Google Account → <b>Security</b> → turn on <b>2-Step Verification</b>.</li><li>Search <b>App passwords</b>, create one and copy the 16 letters.</li></ol></details>
+  <p class="hint">Some hosting providers restrict SMTP connections, so Brevo's HTTPS API is the recommended cloud option.</p></div>
+ <label>Send a copy of every new booking to me (optional)</label><input id="OWNER_EMAIL" placeholder="your email address">
+ <p class="hint">The copy includes a one-click button to send the same message on WhatsApp.</p>
+ <div class="actions"><button type="button" data-save>Save</button><button type="button" class="ghost" id="tEmail">Send me a test email</button><span class="msg" id="mEmail"></span></div>
+</section>
+
+<section class="card">
+ <h2>🤖 AI assistant <span class="pill" id="pAI">optional</span></h2>
+ <p class="hint">The normal booking rules work without AI. Connecting an OpenAI-compatible AI service helps interpret unusual customer messages and improve reply wording. AI cannot set prices or decide vehicle availability.</p>
+ <label>AI API key</label><input id="LLM_API_KEY" type="password" placeholder="API key" autocomplete="new-password">
+ <div class="row"><div><label>API base URL</label><input id="LLM_BASE_URL" value="https://api.groq.com/openai/v1"></div>
+ <div><label>Model name</label><input id="LLM_MODEL" value="llama-3.3-70b-versatile"></div></div>
+ <p class="hint">Example: Groq-compatible API. Check your provider's current free-tier limits and model names.</p>
+ <div class="actions"><button type="button" data-save>Save</button><span class="msg" id="mAI"></span></div>
+</section>
+
+<section class="card">
+ <h2>💬 WhatsApp</h2>
+ <p class="hint" style="margin:0">Nothing to set up. After a booking, press <b>Send on WhatsApp</b>. WhatsApp opens with the customer's number and the message already typed, and you just press send.</p>
+</section>
+
+<section class="card">
+ <h2>💳 Payment links (optional) <span class="pill" id="pPay">not connected</span></h2>
+ <p class="hint">Adds an <b>advance</b> and a <b>full-payment</b> link to the email (India, Razorpay). A configured webhook can confirm payments immediately; background polling checks about once a minute while the server is awake. The customer is then emailed.
+  Use the <b>test</b> keys first: test transactions do not move real money. Live payments require Razorpay account verification and are subject to the provider's current transaction fees.</p>
+ <div class="row"><div><label>Key ID</label><input id="RAZORPAY_KEY_ID" placeholder="rzp_test_…" autocomplete="off"></div>
+  <div><label>Key secret</label><input id="RAZORPAY_KEY_SECRET" type="password" autocomplete="new-password"></div></div>
+ <label>Webhook secret (optional, for instant payment confirmation)</label><input id="RAZORPAY_WEBHOOK_SECRET" type="password" placeholder="Use the same secret in Razorpay dashboard" autocomplete="new-password">
+ <details><summary>Where do I find these?</summary><ol><li>Sign up at razorpay.com and stay in <b>Test mode</b> (toggle at the top).</li>
+  <li>Open <b>Account &amp; Settings → API keys → Generate test key</b>.</li><li>Copy the Key ID and the Key secret here.</li>
+  <li>In Razorpay Webhooks, add <b>https://YOUR-APP-URL/api/razorpay-webhook</b>, subscribe to <b>payment_link.paid</b>, and enter the same webhook secret here.</li></ol></details>
+ <p class="hint">Without a webhook, the app still checks Razorpay periodically while the server is awake. If both payment links are paid, the booking is flagged for owner review. Manual UPI is available in the Owner page: verify the payment in your bank/UPI app before marking it paid.</p>
+ <div class="actions"><button type="button" data-save>Save</button><span class="msg" id="mPay"></span></div>
+</section>
+
+<section class="card">
+ <h2>🔑 Owner password</h2>
+ <p class="hint">A free password that only you know. It opens the <a href="/owner">Owner page</a>, where you see every booking and its payment status. Leave it empty to switch the Owner page off.</p>
+ <div class="row"><div><input id="ADMIN_KEY" type="password" placeholder="choose a long password" autocomplete="new-password"></div>
+  <div><button type="button" class="ghost" id="gen" style="width:100%">Make one for me</button></div></div>
+ <div class="actions"><button type="button" data-save>Save</button><span class="msg" id="mKey"></span></div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+const FIELDS=['BREVO_API_KEY','BREVO_SENDER_EMAIL','OWNER_EMAIL','SMTP_HOST','SMTP_PORT','SMTP_USER','SMTP_PASSWORD','RAZORPAY_KEY_ID','RAZORPAY_KEY_SECRET','RAZORPAY_WEBHOOK_SECRET','ADMIN_KEY','LLM_API_KEY','LLM_BASE_URL','LLM_MODEL'];
+function note(id,text,ok){const m=$(id);m.textContent=text;m.className='msg '+(ok?'ok':'bad')}
+function pill(id,on){const p=$(id);p.textContent=on?'connected ✓':'not connected';p.className='pill'+(on?' on':'')}
+function showProvider(){const v=$('provider').value;$('brevo').style.display=v==='brevo'?'':'none';$('smtp').style.display=v==='smtp'?'':'none'}
+async function load(){
+ const r=await fetch('/api/setup/status');
+ if(!r.ok){const b=$('banner');b.style.display='block';b.textContent=(await r.json()).detail||'Setup is not available here.';document.querySelectorAll('button,input,select').forEach(e=>e.disabled=true);return}
+ const j=await r.json();
+ FIELDS.forEach(k=>{const el=$(k),v=j.values[k];if(!el||el.type==='hidden')return;
+  if(el.type==='password'){el.value='';if(v.set)el.placeholder='saved ✓ (leave empty to keep)'}else if(v.value&&!el.value)el.value=v.value});
+ if(j.values.SMTP_USER.set&&!j.values.BREVO_API_KEY.set)$('provider').value='smtp';
+ pill('pEmail',j.channels.email);pill('pPay',j.channels.payments);pill('pAI',!!j.values.LLM_API_KEY.set);showProvider()}
+$('provider').onchange=showProvider;
+async function save(msgId){
+ const body={};FIELDS.forEach(k=>{const el=$(k);if(el)body[k]=el.value});
+ if($('provider').value==='brevo'){body.SMTP_USER='';body.SMTP_HOST=''}else{body.BREVO_SENDER_EMAIL='';body.SMTP_HOST='smtp.gmail.com';body.SMTP_PORT='587'}
+ const r=await fetch('/api/setup/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(r.ok){note(msgId,'Saved ✓',true);await load();return true}note(msgId,'Could not save',false);return false}
+document.querySelectorAll('[data-save]').forEach(b=>b.onclick=()=>save(b.parentElement.querySelector('.msg').id));
+$('tEmail').onclick=async()=>{
+ if(!(await save('mEmail')))return;note('mEmail','Sending…',true);
+ const j=await (await fetch('/api/setup/test-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({to:''})})).json();
+ if(j.status==='sent')note('mEmail','Sent ✓ to '+j.detail+'. Check your inbox (and spam).',true);else note('mEmail',(j.status==='skipped'?'Not sent: ':'Failed: ')+(j.detail||j.status),false)};
+$('gen').onclick=()=>{const a=new Uint8Array(18);crypto.getRandomValues(a);$('ADMIN_KEY').type='text';$('ADMIN_KEY').value=Array.from(a,x=>x.toString(16).padStart(2,'0')).join('')};
+load();
+</script></main></body></html>

@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: limo-dispatcher
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      # Set DATABASE_URL to a persistent PostgreSQL database (for example, a free-tier external provider).
+      # If omitted, the app falls back to SQLite in the container, which is NOT persistent on Render Free.
+      - key: DATABASE_URL
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: OWNER_EMAIL
+        sync: false
+      - key: RAZORPAY_KEY_ID
+        sync: false
+      - key: RAZORPAY_KEY_SECRET
+        sync: false
+      - key: RAZORPAY_WEBHOOK_SECRET
+        sync: false
+      - key: LLM_API_KEY
+        sync: false
+      - key: ADMIN_KEY
+        generateValue: true
+      - key: BOOKING_HOLD_HOURS
+        value: "24"
+      - key: PAYMENT_POLL_SECONDS
+        value: "60"
+      - key: DATA_DIR
+        value: /app/deploy_data

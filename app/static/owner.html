@@ -1,0 +1,892 @@
+
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner Dashboard · Limo</title>
+
+<style>
+:root{
+ color-scheme:light dark;
+ --bg:#f3f6f5;
+ --card:#fff;
+ --ink:#17201e;
+ --mut:#66736f;
+ --line:#dfe7e3;
+ --acc:#0f766e;
+ --ok:#15803d;
+ --bad:#b91c1c;
+ --warn:#b45309;
+ --wa:#16a34a;
+ --soft:#edf5f3;
+ --shadow:0 3px 14px rgba(20,40,35,.045);
+}
+@media(prefers-color-scheme:dark){
+ :root{
+  --bg:#0d1514;
+  --card:#17211f;
+  --ink:#e8efed;
+  --mut:#9aa9a4;
+  --line:#2a3935;
+  --acc:#2dd4bf;
+  --ok:#4ade80;
+  --bad:#f87171;
+  --warn:#fbbf24;
+  --wa:#16a34a;
+  --soft:#1d302b;
+  --shadow:none;
+ }
+}
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;
+ background:var(--bg);
+ color:var(--ink);
+}
+main{
+ max-width:1100px;
+ margin:0 auto;
+ padding:30px 18px 60px;
+}
+h1{font-size:27px;line-height:1.2;margin:0}
+h2{font-size:19px;margin:0 0 10px}
+.sub{color:var(--mut);margin:7px 0 20px}
+a{color:var(--acc)}
+.header{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:15px;
+ flex-wrap:wrap;
+ margin-bottom:22px;
+}
+.header-label{
+ color:var(--acc);
+ font-size:12px;
+ font-weight:800;
+ letter-spacing:1.3px;
+ text-transform:uppercase;
+ margin-bottom:5px;
+}
+.header-link{
+ font-size:14px;
+ font-weight:600;
+ text-decoration:none;
+}
+.panel{
+ background:var(--card);
+ border:1px solid var(--line);
+ border-radius:15px;
+ padding:18px;
+ box-shadow:var(--shadow);
+}
+.bar{
+ display:flex;
+ gap:10px;
+ flex-wrap:wrap;
+ align-items:center;
+}
+input,select{
+ padding:11px 13px;
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:var(--card);
+ color:var(--ink);
+ font:inherit;
+ min-width:0;
+}
+#key{flex:1;min-width:220px}
+button,a.btn{
+ padding:10px 15px;
+ border:0;
+ border-radius:10px;
+ background:var(--acc);
+ color:#fff;
+ font:inherit;
+ font-weight:650;
+ cursor:pointer;
+ text-decoration:none;
+ display:inline-flex;
+ justify-content:center;
+ align-items:center;
+ font-size:14px;
+}
+@media(prefers-color-scheme:dark){
+ button,a.btn{color:#06201c}
+}
+button.ghost{
+ background:transparent;
+ color:var(--ink);
+ border:1px solid var(--line);
+}
+button.danger{background:var(--bad);color:#fff}
+button:disabled{opacity:.55;cursor:not-allowed}
+a.wa{background:var(--wa);color:#fff}
+.section{margin-top:28px}
+.section-heading{
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:12px;
+ flex-wrap:wrap;
+ margin-bottom:12px;
+}
+.section-heading h2{margin:0}
+.mut{color:var(--mut);font-size:13px}
+.msg{font-size:14px;margin:12px 0}
+.msg.bad{color:var(--bad)}
+.msg.ok{color:var(--ok)}
+.empty{color:var(--mut);padding:18px 4px}
+.card{
+ background:var(--card);
+ border:1px solid var(--line);
+ border-radius:14px;
+ padding:17px;
+ margin-bottom:13px;
+ box-shadow:var(--shadow);
+}
+.top{
+ display:flex;
+ justify-content:space-between;
+ gap:10px;
+ flex-wrap:wrap;
+ align-items:center;
+}
+.badge{
+ display:inline-block;
+ font-size:11px;
+ font-weight:750;
+ padding:3px 9px;
+ border-radius:99px;
+ border:1px solid var(--line);
+ text-transform:uppercase;
+ letter-spacing:.3px;
+ margin-left:5px;
+}
+.confirmed,.approved{color:var(--ok);border-color:var(--ok)}
+.awaiting_payment,.payment_review,.pending,.processing{
+ color:var(--warn);
+ border-color:var(--warn);
+}
+.expired,.cancelled,.rejected{color:var(--bad);border-color:var(--bad)}
+.details{margin-top:10px}
+.details div{margin:4px 0}
+.review-note{
+ border-left:3px solid var(--warn);
+ padding:9px 12px;
+ margin-top:10px;
+ background:color-mix(in srgb,var(--warn) 8%,transparent);
+ border-radius:5px;
+}
+.actions,.row{
+ display:flex;
+ gap:8px;
+ flex-wrap:wrap;
+ margin-top:13px;
+}
+.payment-box{
+ border:1px solid var(--line);
+ border-radius:11px;
+ padding:13px;
+ margin-top:13px;
+}
+.payment-title{font-weight:750;margin-bottom:7px}
+.payment-status{font-size:14px;margin-bottom:8px}
+a.payment-btn{background:var(--acc);color:#fff}
+a.payment-btn.full{background:var(--ok);color:#fff}
+.cancel-box{
+ border:1px solid var(--line);
+ border-radius:9px;
+ padding:10px;
+ margin-top:12px;
+}
+.cancel-heading{font-weight:700;margin-bottom:8px}
+.cancel-line{font-size:13px;margin:6px 0}
+.cancel-warning{color:var(--bad);font-weight:600}
+.filters{
+ display:grid;
+ grid-template-columns:minmax(220px,1fr) minmax(170px,220px);
+ gap:10px;
+ margin:14px 0 10px;
+}
+.filters input,.filters select{width:100%}
+.count{
+ color:var(--mut);
+ font-size:13px;
+ margin-bottom:12px;
+}
+summary{cursor:pointer;font-weight:650}
+@media(max-width:600px){
+ main{padding:22px 12px 45px}
+ h1{font-size:24px}
+ .panel{padding:14px}
+ .filters{grid-template-columns:1fr}
+ .bar button{flex:1}
+ .card{padding:14px}
+ .actions button,.actions a{flex:1}
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<header class="header">
+ <div>
+  <div class="header-label">Limo Management</div>
+  <h1>Owner Dashboard</h1>
+  <p class="sub">
+   Manage bookings, payments and customer requests.
+   Verify UPI/bank credits before marking payments as received.
+  </p>
+ </div>
+ <a class="header-link" href="/">← Booking page</a>
+</header>
+
+<div class="panel">
+ <div class="bar">
+  <input id="key" type="password"
+   placeholder="Owner password"
+   autocomplete="current-password">
+  <button id="go">Load dashboard</button>
+  <button class="ghost" id="chk">Check payments now</button>
+ </div>
+ <p class="mut" style="margin:10px 0 0">
+  Payments are also checked automatically every minute.
+ </p>
+</div>
+
+<div class="msg" id="msg" role="status" aria-live="polite"></div>
+
+<section class="section">
+ <div class="section-heading">
+  <h2>Pending Manual Reviews</h2>
+ </div>
+ <p class="mut">
+  Short-notice requests require owner approval. Approval rechecks
+  current availability and pricing before creating a booking.
+ </p>
+ <div id="reviews">
+  <div class="empty">Load the dashboard to view requests.</div>
+ </div>
+</section>
+
+<section class="section">
+ <div class="section-heading">
+  <h2>Bookings</h2>
+ </div>
+
+ <div class="panel">
+  <div class="filters">
+   <input id="bookingSearch" type="search"
+    placeholder="Search booking ID, customer name or phone">
+
+   <select id="statusFilter">
+    <option value="">All statuses</option>
+    <option value="awaiting_payment">Awaiting payment</option>
+    <option value="confirmed">Confirmed</option>
+    <option value="payment_review">Payment review</option>
+    <option value="cancelled">Cancelled</option>
+    <option value="expired">Expired</option>
+   </select>
+  </div>
+  <div class="count" id="bookingCount">Load the dashboard to view bookings.</div>
+ </div>
+
+ <div id="list">
+  <div class="empty">Load the dashboard to view bookings.</div>
+ </div>
+</section>
+
+<script>
+const $=id=>document.getElementById(id);
+
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({
+ '&':'&amp;',
+ '<':'&lt;',
+ '>':'&gt;',
+ '"':'&quot;',
+ "'":'&#39;'
+}[c]));
+
+$('key').value=sessionStorage.getItem('ownerKey')||'';
+
+const H=()=>({'X-Admin-Key':$('key').value});
+
+let allBookings=[];
+
+const sym=b=>String(b.region||'').startsWith('in_')?'₹':'$';
+
+const money=(n,b)=>{
+ const value=Number(n);
+ return sym(b)+(Number.isFinite(value)?value:0).toLocaleString(
+  String(b.region||'').startsWith('in_')?'en-IN':'en-US',
+  {maximumFractionDigits:2}
+ );
+};
+
+function showMessage(message,type=''){
+ $('msg').className='msg '+type;
+ $('msg').textContent=message;
+}
+
+async function responseJson(response){
+ try{return await response.json()}
+ catch{return {}}
+}
+
+function reviewValue(review,form,...keys){
+ for(const key of keys){
+  if(review[key]!==undefined&&review[key]!==null&&review[key]!=='')return review[key];
+  if(form[key]!==undefined&&form[key]!==null&&form[key]!=='')return form[key];
+ }
+ return '-';
+}
+
+function reviewCard(review){
+ const req=review.request||{};
+ const form=req.form||{};
+ const decision=review.decision||{};
+
+ const date=reviewValue(req,form,'trip_date','date');
+ const time=reviewValue(req,form,'trip_time','pickup_time');
+ const passengers=reviewValue(req,form,'passengers');
+ const pickup=reviewValue(req,form,'pickup','pickup_location','pickup_address');
+ const drop=reviewValue(req,form,'drop_loc','drop_location','drop_address');
+ const hours=reviewValue(req,form,'hours');
+ const tripType=reviewValue(req,form,'event_type','trip_type','service_type');
+ const status=String(review.status||'pending').toLowerCase();
+ const reason=String(review.reason||'manual_review');
+ const customer=review.customer_name||req.from_name||form.name||'-';
+ const phone=review.phone||req.from_phone||form.phone||'-';
+ const email=review.email||req.from_email||form.email||'-';
+ const created=review.created_at?String(review.created_at).replace('T',' '):'-';
+
+ const isPending=status==='pending';
+
+ return `<div class="card">
+  <div class="top">
+   <div>
+    <b>Review ${esc(review.review_id)}</b>
+    <span class="badge ${esc(status)}">${esc(status.replace('_',' '))}</span>
+   </div>
+   <div class="mut">${esc(created)}</div>
+  </div>
+
+  <div class="details">
+   <div><b>Customer:</b> ${esc(customer)}</div>
+   <div><b>Phone:</b> ${esc(phone)}</div>
+   <div><b>Email:</b> ${esc(email)}</div>
+   <div><b>Region:</b> ${esc(review.region||'-')}</div>
+   <div><b>Reason:</b> ${esc(reason.replaceAll('_',' '))}</div>
+   <div><b>Trip:</b> ${esc(date)} at ${esc(time)}</div>
+   <div><b>Passengers:</b> ${esc(passengers)}</div>
+   <div><b>Pickup:</b> ${esc(pickup)}</div>
+   <div><b>Drop:</b> ${esc(drop)}</div>
+   ${hours!=='-'?`<div><b>Hours:</b> ${esc(hours)}</div>`:''}
+   ${tripType!=='-'?`<div><b>Trip type:</b> ${esc(tripType)}</div>`:''}
+  </div>
+
+  ${req.message||form.message||req.subject?`
+   <div class="review-note">
+    <b>Customer message:</b><br>
+    ${esc(req.message||form.message||req.subject)}
+   </div>`:''}
+
+  ${decision.reason?`
+   <div class="mut" style="margin-top:8px">
+    Decision information: ${esc(decision.reason)}
+   </div>`:''}
+
+  ${isPending?`
+   <div class="actions">
+    <button data-approve="${esc(review.review_id)}">Approve request</button>
+    <button class="danger" data-reject="${esc(review.review_id)}">Reject request</button>
+   </div>
+   <p class="mut">Approval will recheck vehicle availability and current pricing.</p>
+  `:''}
+ </div>`;
+}
+
+async function loadReviews(){
+ const container=$('reviews');
+ container.innerHTML='<div class="empty">Loading manual reviews…</div>';
+
+ try{
+  const response=await fetch('/api/manual-reviews',{headers:H()});
+  const data=await responseJson(response);
+
+  if(!response.ok){
+   throw new Error(data.detail||'Could not load manual reviews.');
+  }
+
+  if(!Array.isArray(data)){
+   throw new Error('Unexpected manual-review response.');
+  }
+
+  const pending=data.filter(x=>String(x.status).toLowerCase()==='pending');
+  const other=data.filter(x=>String(x.status).toLowerCase()!=='pending');
+
+  if(!data.length){
+   container.innerHTML='<div class="empty">No manual-review requests found.</div>';
+   return;
+  }
+
+  container.innerHTML=
+   (pending.length?pending.map(reviewCard).join(''):
+    '<div class="empty">No requests are waiting for approval.</div>')+
+   (other.length?`
+    <details style="margin-top:16px">
+     <summary>Recently processed requests (${other.length})</summary>
+     <div style="margin-top:12px">${other.map(reviewCard).join('')}</div>
+    </details>`:'');
+
+  document.querySelectorAll('button[data-approve]').forEach(btn=>{
+   btn.onclick=()=>approveReview(btn.dataset.approve,btn);
+  });
+
+  document.querySelectorAll('button[data-reject]').forEach(btn=>{
+   btn.onclick=()=>rejectReview(btn.dataset.reject,btn);
+  });
+
+ }catch(error){
+  container.innerHTML='<div class="msg bad">'+esc(error.message)+'</div>';
+ }
+}
+
+async function approveReview(id,button){
+ if(!confirm(
+  'Approve this request? The system will recheck current availability and pricing, then create a booking if it is still eligible.'
+ ))return;
+
+ button.disabled=true;
+ button.textContent='Approving…';
+
+ try{
+  const response=await fetch(
+   `/api/manual-reviews/${encodeURIComponent(id)}/approve`,
+   {method:'POST',headers:H()}
+  );
+  const data=await responseJson(response);
+
+  if(!response.ok){
+   throw new Error(data.detail||'Approval failed.');
+  }
+
+  showMessage(
+   data.already_exists
+    ?`An existing booking was found: ${data.booking_id}. No duplicate booking or email was created.`
+    :`Request approved successfully. Booking ID: ${data.booking_id}.`,
+   'ok'
+  );
+
+  await loadDashboard();
+
+ }catch(error){
+  showMessage(error.message,'bad');
+  button.disabled=false;
+  button.textContent='Approve request';
+  await loadReviews();
+ }
+}
+
+async function rejectReview(id,button){
+ if(!confirm('Are you sure you want to reject this manual-review request?'))return;
+
+ button.disabled=true;
+ button.textContent='Rejecting…';
+
+ try{
+  const response=await fetch(
+   `/api/manual-reviews/${encodeURIComponent(id)}/reject`,
+   {method:'POST',headers:H()}
+  );
+  const data=await responseJson(response);
+
+  if(!response.ok){
+   throw new Error(data.detail||'Rejection failed.');
+  }
+
+  showMessage(data.message||'Request rejected.','ok');
+  await loadDashboard();
+
+ }catch(error){
+  showMessage(error.message,'bad');
+  button.disabled=false;
+  button.textContent='Reject request';
+  await loadReviews();
+ }
+}
+
+function wa(b){
+ let d=(b.phone||'').replace(/\D/g,'');
+ if(d.length===10)d=(String(b.region||'').startsWith('in_')?'91':'1')+d;
+
+ const first=(b.customer_name||'there').split(' ')[0];
+
+ let text;
+
+ if(b.status==='confirmed'){
+  text=`Hi ${first}, your booking ${b.booking_id} is confirmed for ${b.trip_date} at ${b.trip_time}. See you then!`;
+ }else if(b.status==='awaiting_payment'){
+  text=`Hi ${first}, your booking ${b.booking_id} is awaiting advance payment.`+
+   (b.pay_link?` Please pay the advance here: ${b.pay_link}`:
+    ' Please reply to confirm and we will share the payment details.');
+ }else{
+  text=`Hi ${first}, regarding your booking ${b.booking_id}, please contact us for an update.`;
+ }
+
+ return `https://wa.me/${d}?text=${encodeURIComponent(text)}`;
+}
+
+function cancellationLine(title,status){
+ const value=String(status||'not_attempted').toLowerCase();
+
+ const labels={
+  sent:'Sent',
+  failed:'Failed',
+  skipped:'Skipped',
+  cancelled:'Cancelled',
+  paid:'Already paid',
+  expired:'Expired',
+  not_applicable:'Not applicable',
+  not_attempted:'Not recorded',
+  unknown:'Could not verify'
+ };
+
+ const warning=['failed','paid','unknown'].includes(value);
+
+ return `<div class="cancel-line">
+  <b>${esc(title)}:</b>
+  <span class="${warning?'cancel-warning':''}">
+   ${esc(labels[value]||value)}
+  </span>
+ </div>`;
+}
+
+function bookingCard(b){
+ const status=String(b.status||'').toLowerCase();
+
+ let paymentStatus='Payment status: '+status.replaceAll('_',' ');
+
+ if(status==='confirmed'){
+  paymentStatus='Payment received';
+
+  if(b.paid_kind){
+   paymentStatus+=' · '+String(b.paid_kind).replaceAll('_',' ');
+  }
+
+  if(b.paid_amount!==undefined&&b.paid_amount!==null){
+   paymentStatus+=' · '+money(b.paid_amount,b);
+  }
+ }else if(status==='awaiting_payment'){
+  paymentStatus='Awaiting payment';
+ }else if(status==='payment_review'){
+  paymentStatus='Payment review required';
+ }else if(status==='expired'){
+  paymentStatus='Payment expired';
+ }else if(status==='cancelled'){
+  paymentStatus='Booking cancelled';
+ }
+
+ const showPaymentLinks=
+  (status==='awaiting_payment'||status==='payment_review')&&
+  (b.pay_link||b.pay_link_full);
+
+ return `<div class="card">
+  <div class="top">
+   <div>
+    <b>${esc(b.booking_id)}</b>
+    <span class="badge ${esc(status)}">${esc(status.replaceAll('_',' '))}</span>
+   </div>
+   <div class="mut">${esc(String(b.created_at||'-').replace('T',' '))}</div>
+  </div>
+
+  <div style="margin-top:8px">
+   <b>${esc(b.customer_name||'-')}</b> ·
+   ${esc(b.phone||'-')} · ${esc(b.email||'-')}
+  </div>
+
+  <div>
+   ${esc(b.trip_date||'-')} at ${esc(b.trip_time||'-')} ·
+   ${esc(b.passengers)} passengers · ${esc(b.vehicle_class||'-')}
+  </div>
+
+  <div class="mut">${esc(b.pickup||'-')} → ${esc(b.drop_loc||'-')}</div>
+
+  <div style="margin-top:6px">
+   Total <b>${money(b.total,b)}</b> ·
+   Advance <b>${money(b.deposit,b)}</b>
+  </div>
+
+  <div class="payment-box">
+   <div class="payment-title">Payment information</div>
+
+   <div class="payment-status">${esc(paymentStatus)}</div>
+
+   ${status==='cancelled'?`
+    <div class="cancel-box">
+     <div class="cancel-heading">Cancellation results</div>
+     ${cancellationLine('Cancellation email',b.cancellation_email_status)}
+     ${cancellationLine('Advance payment link',b.cancel_link_adv_status)}
+     ${cancellationLine('Full payment link',b.cancel_link_full_status)}
+    </div>`:''}
+
+   <div class="mut">
+    Customer email: <b>${esc(b.email_status||'not sent')}</b>
+   </div>
+
+   ${showPaymentLinks?`
+    <div class="actions">
+     ${b.pay_link?`
+      <a class="btn payment-btn"
+       href="${esc(b.pay_link)}"
+       target="_blank"
+       rel="noopener noreferrer">
+       Open advance payment link
+      </a>`:''}
+
+     ${b.pay_link_full?`
+      <a class="btn payment-btn full"
+       href="${esc(b.pay_link_full)}"
+       target="_blank"
+       rel="noopener noreferrer">
+       Open full payment link
+      </a>`:''}
+    </div>
+
+    <p class="mut">
+     Check the actual payment status before confirming a booking.
+    </p>
+   `:''}
+
+   ${status==='payment_review'?`
+    <div class="msg bad">
+     Additional/late payment recorded:
+     ${money(b.extra_paid_amount||0,b)}.
+     Check Razorpay and verify/refund before clearing this review.
+    </div>`:''}
+  </div>
+
+  <div class="row">
+   ${b.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${wa(b)}">WhatsApp</a>`:''}
+
+   ${b.email&&b.email_body?`<button class="ghost" data-email="${esc(b.booking_id)}">Resend customer email</button>`:''}
+
+   ${status==='payment_review'?`<button class="ghost" data-resolve="${esc(b.booking_id)}">Clear review (payment resolved)</button>`:''}
+
+   ${status==='awaiting_payment'?`
+    <button class="ghost" data-id="${esc(b.booking_id)}" data-k="advance">Mark advance paid</button>
+    <button class="ghost" data-id="${esc(b.booking_id)}" data-k="full">Mark full paid</button>
+    <button class="danger" data-cancel="${esc(b.booking_id)}">Cancel unpaid hold</button>`:''}
+  </div>
+ </div>`;
+}
+
+/* Search and filter bookings without another API request. */
+function renderBookings(){
+ const container=$('list');
+ const query=$('bookingSearch').value.trim().toLowerCase();
+ const selectedStatus=$('statusFilter').value;
+
+ const filtered=allBookings.filter(b=>{
+  const searchable=[
+   b.booking_id,
+   b.customer_name,
+   b.phone,
+   b.email
+  ].join(' ').toLowerCase();
+
+  const matchesSearch=!query||searchable.includes(query);
+  const matchesStatus=!selectedStatus||
+   String(b.status||'').toLowerCase()===selectedStatus;
+
+  return matchesSearch&&matchesStatus;
+ });
+
+ $('bookingCount').textContent=
+  `Showing ${filtered.length} of ${allBookings.length} bookings`;
+
+ container.innerHTML=filtered.length
+  ?filtered.map(bookingCard).join('')
+  :'<div class="empty">No matching bookings found.</div>';
+
+ bindBookingActions();
+}
+
+function bindBookingActions(){
+
+ document.querySelectorAll('button[data-id]').forEach(btn=>{
+  btn.onclick=async()=>{
+   if(!confirm('Confirm that the '+btn.dataset.k+' payment was received? The customer will be emailed.'))return;
+
+   btn.disabled=true;
+
+   try{
+    const r=await fetch(
+     `/api/bookings/${encodeURIComponent(btn.dataset.id)}/mark-paid?kind=${encodeURIComponent(btn.dataset.k)}`,
+     {method:'POST',headers:H()}
+    );
+    const j=await responseJson(r);
+
+    if(!r.ok)throw new Error(j.detail||'Could not update payment.');
+
+    showMessage('Payment updated successfully.','ok');
+    await loadDashboard();
+   }catch(e){
+    showMessage(e.message,'bad');
+    btn.disabled=false;
+   }
+  };
+ });
+
+ document.querySelectorAll('button[data-cancel]').forEach(btn=>{
+  btn.onclick=async()=>{
+   if(!confirm('Cancel this unpaid booking hold and release the vehicle? Any Razorpay payment links will also be cancelled if possible.'))return;
+
+   btn.disabled=true;
+
+   try{
+    const r=await fetch(
+     `/api/bookings/${encodeURIComponent(btn.dataset.cancel)}/cancel`,
+     {method:'POST',headers:H()}
+    );
+    const j=await responseJson(r);
+
+    if(!r.ok)throw new Error(j.detail||'Could not cancel booking.');
+
+    await loadDashboard();
+    showMessage('Booking cancelled successfully.','ok');
+
+   }catch(e){
+    showMessage(e.message,'bad');
+    btn.disabled=false;
+   }
+  };
+ });
+
+ document.querySelectorAll('button[data-resolve]').forEach(btn=>{
+  btn.onclick=async()=>{
+   if(!confirm('Have you checked Razorpay and resolved/refunded the extra or late payment? Only clear this review after checking the actual payment.'))return;
+
+   btn.disabled=true;
+
+   try{
+    const r=await fetch(
+     `/api/bookings/${encodeURIComponent(btn.dataset.resolve)}/resolve-payment-review`,
+     {method:'POST',headers:H()}
+    );
+    const j=await responseJson(r);
+
+    if(!r.ok)throw new Error(j.detail||'Could not clear payment review.');
+
+    showMessage('Payment review cleared. Booking status: '+j.status,'ok');
+    await loadDashboard();
+   }catch(e){
+    showMessage(e.message,'bad');
+    btn.disabled=false;
+   }
+  };
+ });
+
+ document.querySelectorAll('button[data-email]').forEach(btn=>{
+  btn.onclick=async()=>{
+   btn.disabled=true;
+   btn.textContent='Sending…';
+
+   try{
+    const r=await fetch(
+     `/api/bookings/${encodeURIComponent(btn.dataset.email)}/resend-email`,
+     {method:'POST',headers:H()}
+    );
+    const j=await responseJson(r);
+
+    if(!r.ok)throw new Error(j.detail||'Email could not be sent.');
+
+    showMessage(
+     'Email delivery status: '+(j.email?.status||'request completed'),
+     'ok'
+    );
+    await loadDashboard();
+   }catch(e){
+    showMessage(e.message,'bad');
+    btn.disabled=false;
+    btn.textContent='Resend customer email';
+   }
+  };
+ });
+}
+
+async function loadBookings(){
+ const container=$('list');
+ container.innerHTML='<div class="empty">Loading bookings…</div>';
+
+ const response=await fetch('/api/bookings',{headers:H()});
+ const data=await responseJson(response);
+
+ if(!response.ok){
+  throw new Error(data.detail||'Could not load bookings.');
+ }
+
+ if(!Array.isArray(data)){
+  throw new Error('Unexpected bookings response.');
+ }
+
+ allBookings=data;
+ renderBookings();
+}
+
+async function loadDashboard(){
+ sessionStorage.setItem('ownerKey',$('key').value);
+ showMessage('Loading dashboard…');
+
+ try{
+  await Promise.all([loadReviews(),loadBookings()]);
+  if(!$('msg').classList.contains('bad')){
+   showMessage('Dashboard loaded.','ok');
+  }
+ }catch(error){
+  showMessage(error.message,'bad');
+ }
+}
+
+$('bookingSearch').addEventListener('input',renderBookings);
+$('statusFilter').addEventListener('change',renderBookings);
+
+$('go').onclick=loadDashboard;
+$('key').onkeydown=e=>{
+ if(e.key==='Enter')loadDashboard();
+};
+
+$('chk').onclick=async()=>{
+ const btn=$('chk');
+ btn.disabled=true;
+ btn.textContent='Checking…';
+
+ try{
+  const r=await fetch('/api/payments/check',{method:'POST',headers:H()});
+  const j=await responseJson(r);
+
+  if(!r.ok)throw new Error(j.detail||'Payment check failed.');
+
+  const message=
+   (j.confirmed?j.confirmed+' payment(s) confirmed. ':'')+
+   (j.needs_review?j.needs_review+' booking(s) need payment review.':'');
+
+  showMessage(message||'No new payments found.','ok');
+  await loadDashboard();
+ }catch(e){
+  showMessage(e.message,'bad');
+ }finally{
+  btn.disabled=false;
+  btn.textContent='Check payments now';
+ }
+};
+
+if($('key').value)loadDashboard();
+</script>
+</main>
+</body>
+</html>
