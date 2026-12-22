@@ -131,6 +131,9 @@ def _local_only(request: Request):
             "The Setup page only works on the computer that is running the app.",
         )
 
+@app.get("/api/health/live")
+def health_live():
+    return {"ok": True}
 
 @app.get("/api/health")
 def health(request: Request):

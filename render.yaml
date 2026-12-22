@@ -3,7 +3,7 @@ services:
     name: limo-dispatcher
     runtime: docker
     plan: free
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/live
     envVars:
       # Set DATABASE_URL to a persistent PostgreSQL database (for example, a free-tier external provider).
       # If omitted, the app falls back to SQLite in the container, which is NOT persistent on Render Free.
