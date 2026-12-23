@@ -1,4 +1,9 @@
-"""Razorpay Payment Links integration. Test keys are safe for end-to-end testing."""
+
+"""Razorpay Payment Links integration.
+
+New bookings receive an advance link first. A separate balance link is
+created only after the advance payment has been confirmed.
+"""
 import logging
 import os
 import time
@@ -9,17 +14,41 @@ log = logging.getLogger("uvicorn.error")
 
 
 def configured() -> bool:
-    return bool(os.getenv("RAZORPAY_KEY_ID") and os.getenv("RAZORPAY_KEY_SECRET"))
+    return bool(
+        os.getenv("RAZORPAY_KEY_ID")
+        and os.getenv("RAZORPAY_KEY_SECRET")
+    )
 
 
 def _auth():
-    return os.environ["RAZORPAY_KEY_ID"], os.environ["RAZORPAY_KEY_SECRET"]
+    return (
+        os.environ["RAZORPAY_KEY_ID"],
+        os.environ["RAZORPAY_KEY_SECRET"],
+    )
+
+
+def _customer(name, email, digits):
+    return {
+        k: v
+        for k, v in {
+            "name": name,
+            "email": email,
+            "contact": ("+" + digits) if digits else "",
+        }.items()
+        if v
+    }
 
 
 def _create(cfg, reference, amount, customer, description, hold_hours=24):
     try:
+        amount_paise = int(round(float(amount) * 100))
+
+        if amount_paise <= 0:
+            log.warning("Skipping Razorpay link with non-positive amount.")
+            return None
+
         payload = {
-            "amount": int(round(float(amount) * 100)),
+            "amount": amount_paise,
             "currency": "INR",
             "accept_partial": False,
             "reference_id": reference,
@@ -27,73 +56,130 @@ def _create(cfg, reference, amount, customer, description, hold_hours=24):
             "customer": customer,
             "notify": {"sms": False, "email": False},
             "reminder_enable": False,
-            "expire_by": int(time.time() + max(1, int(hold_hours)) * 3600),
-            "notes": {"booking_id": reference.rsplit("-", 1)[0]},
+            "expire_by": int(
+                time.time() + max(1, int(hold_hours)) * 3600
+            ),
+            "notes": {
+                "booking_id": reference.rsplit("-", 1)[0],
+            },
         }
-        r = httpx.post(
+
+        response = httpx.post(
             "https://api.razorpay.com/v1/payment_links",
             timeout=20,
             auth=_auth(),
             json=payload,
         )
-        r.raise_for_status()
-        j = r.json()
-        return {"url": j.get("short_url"), "id": j.get("id")} if j.get("short_url") and j.get("id") else None
+        response.raise_for_status()
+
+        result = response.json()
+
+        if result.get("short_url") and result.get("id"):
+            return {
+                "url": result["short_url"],
+                "id": result["id"],
+            }
+
+        return None
+
     except Exception as exc:
-        log.warning("Razorpay payment-link creation failed: %s", str(exc)[:180])
+        log.warning(
+            "Razorpay payment-link creation failed: %s",
+            str(exc)[:180],
+        )
         return None
 
 
-def create_payment_links(cfg: dict, booking_id: str, deposit: float, total: float, name: str, email: str,
-                         digits: str, hold_hours: int = 24):
-    """Create advance and (when different) full-payment links for an INR booking."""
+def create_payment_links(
+    cfg: dict,
+    booking_id: str,
+    deposit: float,
+    total: float,
+    name: str,
+    email: str,
+    digits: str,
+    hold_hours: int = 24,
+):
+    """Create only the advance link for a new INR booking."""
     if cfg["currency"] != "INR" or not configured():
         return None
 
-    customer = {
-        k: v for k, v in {
-            "name": name,
-            "email": email,
-            "contact": ("+" + digits) if digits else "",
-        }.items() if v
-    }
+    customer = _customer(name, email, digits)
 
-    adv = _create(
-        cfg, f"{booking_id}-A", deposit, customer,
-        f"Advance for booking {booking_id}", hold_hours,
+    advance = _create(
+        cfg,
+        f"{booking_id}-A",
+        deposit,
+        customer,
+        f"Advance for booking {booking_id}",
+        hold_hours,
     )
-    if not adv:
+
+    if not advance:
         return None
 
-    full = (
-        _create(
-            cfg, f"{booking_id}-F", total, customer,
-            f"Full payment for booking {booking_id}", hold_hours,
-        )
-        if total > deposit else None
+    # Do not create a full-payment link here.
+    # The balance link is created after the advance is confirmed.
+    return {
+        "adv": advance,
+        "full": None,
+    }
+
+
+def create_balance_payment_link(
+    cfg: dict,
+    booking_id: str,
+    balance: float,
+    name: str,
+    email: str,
+    digits: str,
+    hold_hours: int = 24,
+):
+    """Create a separate payment link for the remaining booking balance."""
+    if cfg["currency"] != "INR" or not configured():
+        return None
+
+    try:
+        balance = round(float(balance), 2)
+    except (TypeError, ValueError):
+        return None
+
+    if balance <= 0:
+        return None
+
+    customer = _customer(name, email, digits)
+
+    return _create(
+        cfg,
+        f"{booking_id}-B",
+        balance,
+        customer,
+        f"Remaining balance for booking {booking_id}",
+        hold_hours,
     )
-    return {"adv": adv, "full": full}
 
 
 def fetch_link(link_id: str):
-    """Return the current payment-link status and amount paid (rupees), or None on provider failure."""
+    """Return payment-link status and amount paid in rupees."""
     if not link_id or not configured():
         return None
 
     try:
-        r = httpx.get(
+        response = httpx.get(
             f"https://api.razorpay.com/v1/payment_links/{link_id}",
             timeout=20,
             auth=_auth(),
         )
-        r.raise_for_status()
-        j = r.json()
+        response.raise_for_status()
+
+        result = response.json()
 
         return {
-            "status": j.get("status"),
-            "amount_paid": (j.get("amount_paid") or 0) / 100,
-            "id": j.get("id"),
+            "status": result.get("status"),
+            "amount_paid": (result.get("amount_paid") or 0) / 100,
+            "id": result.get("id"),
         }
+
     except Exception as exc:
         log.warning(
             "Razorpay payment-link lookup failed for %s: %s",
@@ -147,7 +233,8 @@ def cancel_link(link_id: str):
                 "The link has already received payment"
                 + (
                     f" of ₹{current.get('amount_paid', 0):.2f}."
-                    if current.get("amount_paid") is not None else "."
+                    if current.get("amount_paid") is not None
+                    else "."
                 )
                 + " It cannot be cancelled. Check the payment in Razorpay."
             ),
@@ -156,7 +243,10 @@ def cancel_link(link_id: str):
     if current_status != "created":
         return {
             "status": "unknown",
-            "detail": f"Razorpay returned an unexpected link status: {current_status or 'empty'}.",
+            "detail": (
+                "Razorpay returned an unexpected link status: "
+                f"{current_status or 'empty'}."
+            ),
         }
 
     try:
@@ -232,7 +322,9 @@ def cancel_link(link_id: str):
         # Check once more before reporting failure.
         verified = fetch_link(link_id)
 
-        if verified and (verified.get("status") or "").lower() == "cancelled":
+        if verified and (
+            (verified.get("status") or "").lower() == "cancelled"
+        ):
             return {
                 "status": "cancelled",
                 "detail": "Razorpay confirms that the link is cancelled.",
@@ -240,5 +332,8 @@ def cancel_link(link_id: str):
 
         return {
             "status": "failed",
-            "detail": "The cancellation could not be verified. Check the Razorpay dashboard.",
+            "detail": (
+                "The cancellation could not be verified. "
+                "Check the Razorpay dashboard."
+            ),
         }

@@ -294,6 +294,86 @@ def test_owner_marks_paid_once_and_customer_is_told_once(api):  # manual option 
     assert duplicate["delivery"] is None and sent == []
     assert c.get("/api/bookings", headers=headers).json()[0]["status"] == "confirmed"
 
+def test_owner_manually_marks_balance_paid(api, monkeypatch):
+    import hashlib
+    import hmac
+    from app import bookings, payments
+
+    c, sent = api
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "whsec")
+
+    monkeypatch.setattr(
+        payments,
+        "create_balance_payment_link",
+        lambda cfg, bid, balance, *args, **kwargs: {
+            "url": "https://rzp.io/i/BALANCE",
+            "id": "plink_balance",
+        },
+    )
+
+    bid = c.post(
+        "/api/decide",
+        json=book_payload(),
+    ).json()["booking_id"]
+
+    booking = bookings.get(bid)
+
+    # Simulate successful advance payment.
+    body = json.dumps({
+        "event": "payment_link.paid",
+        "payload": {
+            "payment_link": {
+                "entity": {
+                    "id": "plink_adv",
+                    "reference_id": f"{bid}-A",
+                    "amount": int(booking["deposit"] * 100),
+                    "amount_paid": int(booking["deposit"] * 100),
+                    "status": "paid",
+                }
+            }
+        },
+    }).encode()
+
+    signature = hmac.new(
+        b"whsec",
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+
+    advance = c.post(
+        "/api/razorpay-webhook",
+        content=body,
+        headers={"X-Razorpay-Signature": signature},
+    )
+
+    assert advance.status_code == 200
+
+    updated = bookings.get(bid)
+    assert updated["payment_status"] == "balance_pending"
+    assert updated["balance_due"] == 11320
+
+    # Owner authentication is required.
+    assert c.post(
+        f"/api/bookings/{bid}/mark-paid?kind=balance"
+    ).status_code == 401
+
+    headers = {"X-Admin-Key": "secret-key"}
+
+    # Owner manually marks the balance as paid.
+    response = c.post(
+        f"/api/bookings/{bid}/mark-paid?kind=balance",
+        headers=headers,
+    )
+
+    assert response.status_code == 200
+
+    updated = bookings.get(bid)
+
+    assert updated["status"] == "confirmed"
+    assert updated["payment_status"] == "paid"
+    assert updated["balance_paid_amount"] == 11320
+    assert updated["balance_due"] == 0
+    assert updated["paid_amount"] == 12320
 
 def test_send_limits_stop_spam(api):
     c, _ = api
@@ -369,11 +449,200 @@ def test_webhook_confirms_once_and_checks_payment_link(api, monkeypatch):
     assert duplicate["already_confirmed"] is True and duplicate["confirmed"] is False
     assert len(sent) == first_delivery_count
     texts = [t for _, _, t in sent]
-    assert texts and all("advance payment of ₹1,000" in t and "is confirmed" in t and "balance of" in t for t in texts)
+    assert any(
+    "advance payment of ₹1,000" in t
+    and "is confirmed" in t
+    and "balance of" in t
+    for t in texts
+)
     assert "plink_full" in __import__("app.main", fromlist=["x"])._cancelled            # the other link is switched off
     assert c.get("/api/bookings", headers={"X-Admin-Key": "secret-key"}).json()[0]["status"] == "confirmed"
 
+def test_advance_payment_creates_and_completes_balance_payment(api, monkeypatch):
+    import hashlib
+    import hmac
+    from app import bookings, payments
 
+    c, sent = api
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "whsec")
+
+    created_balance_links = []
+
+    def fake_balance_link(cfg, bid, balance, *args, **kwargs):
+        created_balance_links.append((bid, balance))
+        return {
+            "url": "https://rzp.io/i/BALANCE",
+            "id": "plink_balance",
+        }
+
+    monkeypatch.setattr(
+        payments,
+        "create_balance_payment_link",
+        fake_balance_link,
+    )
+
+    bid = c.post(
+        "/api/decide",
+        json=book_payload(),
+    ).json()["booking_id"]
+
+    booking = bookings.get(bid)
+    assert booking is not None
+
+    def webhook(tag, link_id, amount):
+        body = json.dumps({
+            "event": "payment_link.paid",
+            "payload": {
+                "payment_link": {
+                    "entity": {
+                        "id": link_id,
+                        "reference_id": f"{bid}-{tag}",
+                        "amount": int(amount * 100),
+                        "amount_paid": int(amount * 100),
+                        "status": "paid",
+                    }
+                }
+            },
+        }).encode()
+
+        signature = hmac.new(
+            b"whsec",
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+
+        return c.post(
+            "/api/razorpay-webhook",
+            content=body,
+            headers={"X-Razorpay-Signature": signature},
+        )
+
+    # Step 1: Customer pays the advance.
+    advance_result = webhook(
+        "A",
+        "plink_adv",
+        booking["deposit"],
+    )
+
+    assert advance_result.status_code == 200
+    assert advance_result.json()["confirmed"] is True
+
+    # Step 2: The exact remaining balance gets its own link.
+    updated = bookings.get(bid)
+
+    assert updated["status"] == "confirmed"
+    assert updated["payment_status"] == "balance_pending"
+    assert updated["advance_paid_amount"] == 1000
+    assert updated["balance_due"] == 11320
+    assert updated["link_id_balance"] == "plink_balance"
+    assert updated["pay_link_balance"] == "https://rzp.io/i/BALANCE"
+
+    assert created_balance_links == [(bid, 11320)]
+
+    # Step 3: Customer pays the balance.
+    balance_result = webhook(
+        "B",
+        "plink_balance",
+        11320,
+    )
+
+    assert balance_result.status_code == 200
+
+    updated = bookings.get(bid)
+
+    assert updated["status"] == "confirmed"
+    assert updated["payment_status"] == "paid"
+    assert updated["balance_paid_amount"] == 11320
+    assert updated["balance_due"] == 0
+    assert updated["paid_amount"] == 12320
+
+    # Step 4: A duplicate balance notification must not resend messages.
+    sent_count = len(sent)
+
+    duplicate = webhook(
+        "B",
+        "plink_balance",
+        11320,
+    )
+
+    assert duplicate.status_code == 200
+    assert len(sent) == sent_count
+def test_balance_payment_rejects_wrong_link_and_amount(api, monkeypatch):
+    import hashlib
+    import hmac
+    from app import bookings, payments
+
+    c, sent = api
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", "whsec")
+
+    monkeypatch.setattr(
+        payments,
+        "create_balance_payment_link",
+        lambda cfg, bid, balance, *args, **kwargs: {
+            "url": "https://rzp.io/i/BALANCE",
+            "id": "plink_balance",
+        },
+    )
+
+    bid = c.post(
+        "/api/decide",
+        json=book_payload(),
+    ).json()["booking_id"]
+
+    booking = bookings.get(bid)
+
+    def webhook(tag, link_id, amount):
+        body = json.dumps({
+            "event": "payment_link.paid",
+            "payload": {
+                "payment_link": {
+                    "entity": {
+                        "id": link_id,
+                        "reference_id": f"{bid}-{tag}",
+                        "amount": int(amount * 100),
+                        "amount_paid": int(amount * 100),
+                        "status": "paid",
+                    }
+                }
+            },
+        }).encode()
+
+        signature = hmac.new(
+            b"whsec",
+            body,
+            hashlib.sha256,
+        ).hexdigest()
+
+        return c.post(
+            "/api/razorpay-webhook",
+            content=body,
+            headers={"X-Razorpay-Signature": signature},
+        )
+
+    # First, pay the advance correctly.
+    advance = webhook("A", "plink_adv", booking["deposit"])
+    assert advance.status_code == 200
+
+    updated = bookings.get(bid)
+    assert updated["payment_status"] == "balance_pending"
+
+    # Wrong balance link ID must be rejected.
+    wrong_link = webhook("B", "wrong_link", 11320)
+    assert wrong_link.status_code == 200
+    assert wrong_link.json()["found"] is False
+
+    # Wrong balance amount must also be rejected.
+    wrong_amount = webhook("B", "plink_balance", 11321)
+    assert wrong_amount.status_code == 200
+    assert wrong_amount.json()["found"] is False
+
+    # Neither invalid payment should change the booking.
+    updated = bookings.get(bid)
+
+    assert updated["status"] == "confirmed"
+    assert updated["payment_status"] == "balance_pending"
+    assert updated["balance_due"] == 11320
+    assert updated["balance_paid_amount"] == 0
 # ------------------------------------------------------------------ Setup page (writes the .env file, test buttons)
 def test_setup_saves_settings_and_tests_channels(tmp_path, monkeypatch):
     import os
@@ -426,13 +695,27 @@ def test_brevo_email_goes_over_https(monkeypatch):
     assert calls[0][1]["json"]["sender"]["email"] == "me@gmail.com" and notify.channels_status()["email"] is True
 
 
-def test_owner_gets_a_copy_with_whatsapp_link(api, monkeypatch):
+def test_owner_does_not_get_routine_copy_for_normal_booking(api, monkeypatch):
     c, sent = api
     monkeypatch.setenv("OWNER_EMAIL", "owner@example.com")
-    bid = c.post("/api/decide", json=book_payload()).json()["booking_id"]
-    owner = [body for kind, to, body in sent if kind == "email" and to == "owner@example.com"]
-    assert owner and bid in owner[0] and "https://wa.me/919876543210?text=" in owner[0]
 
+    bid = c.post("/api/decide", json=book_payload()).json()["booking_id"]
+
+    owner = [
+        body
+        for kind, to, body in sent
+        if kind == "email" and to == "owner@example.com"
+    ]
+
+    customer = [
+        body
+        for kind, to, body in sent
+        if kind == "email" and to != "owner@example.com"
+    ]
+
+    assert owner == []
+    assert customer
+    assert any(bid in body for body in customer)
 
 def test_public_reply_hides_internal_details(api, monkeypatch):
     c, sent = api

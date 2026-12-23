@@ -124,6 +124,16 @@ def _db():
                 "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_link_full_status TEXT DEFAULT 'not_attempted'",
                 "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_link_full_detail TEXT",
                 "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS cancel_link_full_at TEXT",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pay_link_balance TEXT",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS link_id_balance TEXT",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS advance_paid_amount REAL DEFAULT 0",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_paid_amount REAL DEFAULT 0",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_due REAL DEFAULT 0",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS payment_status TEXT DEFAULT 'advance_pending'",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_link_state TEXT DEFAULT 'not_created'",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_email_subject TEXT",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_email_body TEXT",
+                "ALTER TABLE bookings ADD COLUMN IF NOT EXISTS balance_email_status TEXT DEFAULT 'not_sent'",
             ]
 
             for sql in additions:
@@ -167,6 +177,16 @@ def _db():
                 ("cancel_link_full_status", "TEXT DEFAULT 'not_attempted'"),
                 ("cancel_link_full_detail", "TEXT"),
                 ("cancel_link_full_at", "TEXT"),
+                ("pay_link_balance", "TEXT"),
+                ("link_id_balance", "TEXT"),
+                ("advance_paid_amount", "REAL DEFAULT 0"),
+                ("balance_paid_amount", "REAL DEFAULT 0"),
+                ("balance_due", "REAL DEFAULT 0"),
+                ("payment_status", "TEXT DEFAULT 'advance_pending'"),
+                ("balance_link_state", "TEXT DEFAULT 'not_created'"),
+                ("balance_email_subject", "TEXT"),
+                ("balance_email_body", "TEXT"),
+                ("balance_email_status", "TEXT DEFAULT 'not_sent'"),
                         ]
 
             for col, typ in additions:
@@ -207,7 +227,32 @@ def _db():
             "CREATE INDEX IF NOT EXISTS idx_manual_reviews_region_status "
             "ON manual_reviews(region, status)"
         )
-
+        # Safely classify bookings confirmed by older app versions.
+        # Old confirmed bookings must not receive a newly calculated balance.
+        c.execute(
+            """
+            UPDATE bookings
+            SET
+                payment_status = CASE
+                    WHEN LOWER(TRIM(COALESCE(paid_kind, ''))) = 'full'
+                    THEN 'paid'
+                    ELSE 'legacy_confirmed'
+                END,
+                advance_paid_amount = CASE
+                    WHEN LOWER(TRIM(COALESCE(paid_kind, ''))) = 'advance'
+                    THEN COALESCE(paid_amount, 0)
+                    ELSE 0
+                END,
+                balance_paid_amount = CASE
+                    WHEN LOWER(TRIM(COALESCE(paid_kind, ''))) = 'full'
+                    THEN COALESCE(paid_amount, 0)
+                    ELSE 0
+                END,
+                balance_due = 0
+            WHERE status = 'confirmed'
+              AND payment_status = 'advance_pending'
+            """
+        )
         # Backfill idempotency fingerprints for records created by earlier app versions.
         legacy = c.execute(
             "SELECT booking_id,region,email,phone,trip_date,start_at,end_at,"
@@ -478,7 +523,88 @@ def set_links(bid: str, adv: dict, full: dict = None):
                 bid,
             ),
         )
+def claim_balance_link(bid: str) -> bool:
+    """Allow only one process to create the balance payment link."""
+    with _db() as c:
+        result = c.execute(
+            """
+            UPDATE bookings
+            SET balance_link_state='creating'
+            WHERE booking_id=?
+              AND status='confirmed'
+              AND payment_status='balance_pending'
+              AND COALESCE(balance_link_state, 'not_created') IN
+                  ('not_created', 'failed')
+              AND COALESCE(link_id_balance, '')=''
+            """,
+            (bid,),
+        )
 
+    return result.rowcount == 1
+
+
+def set_balance_link(bid: str, link: dict) -> bool:
+    """Save the balance link after successful creation."""
+    if not link or not link.get("url") or not link.get("id"):
+        return False
+
+    with _db() as c:
+        result = c.execute(
+            """
+            UPDATE bookings
+            SET pay_link_balance=?,
+                link_id_balance=?,
+                balance_link_state='created'
+            WHERE booking_id=?
+              AND status='confirmed'
+              AND payment_status='balance_pending'
+              AND balance_link_state='creating'
+              AND COALESCE(link_id_balance, '')=''
+            """,
+            (link["url"], link["id"], bid),
+        )
+
+    return result.rowcount == 1
+
+
+def release_balance_link_claim(bid: str):
+    """Allow a retry if Razorpay link creation failed."""
+    with _db() as c:
+        c.execute(
+            """
+            UPDATE bookings
+            SET balance_link_state='failed'
+            WHERE booking_id=?
+              AND balance_link_state='creating'
+              AND COALESCE(link_id_balance, '')=''
+            """,
+            (bid,),
+        )
+
+
+def set_balance_email_content(bid: str, subject: str, body: str):
+    """Save the separate balance-payment email without overwriting the quote email."""
+    with _db() as c:
+        c.execute(
+            """
+            UPDATE bookings
+            SET balance_email_subject=?,
+                balance_email_body=?
+            WHERE booking_id=?
+            """,
+            (subject, body, bid),
+        )
+
+
+def set_balance_email_status(bid: str, status: str):
+    if status not in ("sent", "failed", "skipped", "not_sent"):
+        status = "failed"
+
+    with _db() as c:
+        c.execute(
+            "UPDATE bookings SET balance_email_status=? WHERE booking_id=?",
+            (status, bid),
+        )
 
 def claim_payment_review_alert(bid: str) -> bool:
     """Atomically ensure the owner is alerted only once for a second payment event."""
@@ -519,9 +645,9 @@ def mark_paid(
     amount: float | None = None,
     expected_link_id: str | None = None,
 ):
-    """Confirm once; reject wrong link/amount and serialize concurrent webhook/poll requests."""
-    if kind not in ("advance", "full"):
-        raise ValueError("kind must be 'advance' or 'full'")
+    """Record advance, balance, or legacy full payment safely."""
+    if kind not in ("advance", "balance", "full"):
+        raise ValueError("kind must be 'advance', 'balance', or 'full'")
 
     with _lock, _db() as c:
         if not c.postgres:
@@ -538,16 +664,20 @@ def mark_paid(
 
         booking = dict(row)
 
-        expected_id = booking.get(
-            "link_id_adv" if kind == "advance" else "link_id_full"
-        )
+        if kind == "advance":
+            expected_id = booking.get("link_id_adv")
+            expected_amount = float(booking.get("deposit") or 0)
+
+        elif kind == "balance":
+            expected_id = booking.get("link_id_balance")
+            expected_amount = float(booking.get("balance_due") or 0)
+
+        else:
+            expected_id = booking.get("link_id_full")
+            expected_amount = float(booking.get("total") or 0)
 
         if expected_link_id and expected_id != expected_link_id:
             return None, None, False
-
-        expected_amount = (
-            booking["deposit"] if kind == "advance" else booking["total"]
-        )
 
         paid_amount = (
             expected_amount if amount is None else float(amount)
@@ -555,149 +685,238 @@ def mark_paid(
 
         if (
             paid_amount <= 0
-            or round(paid_amount * 100) != round(float(expected_amount) * 100)
+            or expected_amount <= 0
+            or round(paid_amount * 100) != round(expected_amount * 100)
         ):
             return None, None, False
 
-        if booking["status"] == "awaiting_payment":
-            cutoff = (
-                datetime.now() - timedelta(hours=hold_hours())
-            ).isoformat(timespec="seconds")
-
-            if booking["created_at"] <= cutoff:
-                if amount is not None and expected_link_id:
-                    c.execute(
-                        "UPDATE bookings SET status='payment_review', "
-                        "paid_kind=?, paid_amount=?, extra_paid_amount=?, "
-                        "extra_payment_link_id=?, payment_review_notified=0, "
-                        "payment_review_from_status='expired' WHERE booking_id=?",
-                        (
-                            kind,
-                            paid_amount,
-                            paid_amount,
-                            expected_link_id,
-                            bid,
-                        ),
-                    )
-                else:
-                    c.execute(
-                        "UPDATE bookings SET status='expired' WHERE booking_id=?",
-                        (bid,),
-                    )
-
-                latest = c.execute(
-                    "SELECT * FROM bookings WHERE booking_id=?",
-                    (bid,),
-                ).fetchone()
-
-                return (
-                    dict(latest) if latest else booking,
-                    None,
-                    False,
-                )
-
-        if booking["status"] == "expired":
-            if amount is not None and expected_link_id:
-                c.execute(
-                    "UPDATE bookings SET status='payment_review', "
-                    "paid_kind=?, paid_amount=?, extra_paid_amount=?, "
-                    "extra_payment_link_id=?, payment_review_notified=0, "
-                    "payment_review_from_status='expired' WHERE booking_id=?",
-                    (
-                        kind,
-                        paid_amount,
-                        paid_amount,
-                        expected_link_id,
-                        bid,
-                    ),
-                )
-
-                latest = c.execute(
-                    "SELECT * FROM bookings WHERE booking_id=?",
-                    (bid,),
-                ).fetchone()
-
-                return (
-                    dict(latest) if latest else booking,
-                    None,
-                    False,
-                )
-
+        # An identical advance notification is harmless.
+        if (
+            kind == "advance"
+            and booking.get("advance_paid_amount", 0)
+            and expected_link_id
+            and expected_link_id == booking.get("link_id_adv")
+        ):
             return booking, None, False
 
-        if booking["status"] != "awaiting_payment":
-            original_link = booking.get(
-                "link_id_adv"
-                if booking.get("paid_kind") == "advance"
-                else "link_id_full"
-            )
+        # An identical balance notification is harmless.
+        if (
+            kind == "balance"
+            and booking.get("payment_status") == "paid"
+            and expected_link_id
+            and expected_link_id == booking.get("link_id_balance")
+        ):
+            return booking, None, False
 
+        # A second, unexpected payment must be reviewed.
+        if booking["status"] == "payment_review":
             if (
-                booking["status"] == "payment_review"
+                expected_link_id
                 and expected_link_id == booking.get("extra_payment_link_id")
             ):
                 return booking, None, False
 
-            if (
-                booking["status"] == "confirmed"
-                and expected_link_id
-                and original_link
-                and expected_link_id != original_link
-            ):
+            if amount is not None and expected_link_id:
                 c.execute(
-                    "UPDATE bookings SET status='payment_review', "
-                    "extra_paid_amount=?, extra_payment_link_id=?, "
-                    "payment_review_notified=0, "
-                    "payment_review_from_status='confirmed' "
-                    "WHERE booking_id=?",
+                    """
+                    UPDATE bookings
+                    SET extra_paid_amount=?,
+                        extra_payment_link_id=?,
+                        payment_review_notified=0
+                    WHERE booking_id=?
+                    """,
                     (paid_amount, expected_link_id, bid),
                 )
 
-                review = c.execute(
+                latest = c.execute(
                     "SELECT * FROM bookings WHERE booking_id=?",
                     (bid,),
                 ).fetchone()
 
-                return (
-                    dict(review) if review else booking,
-                    None,
-                    False,
-                )
+                return dict(latest), None, False
 
             return booking, None, False
 
-        updated = c.execute(
-            "UPDATE bookings SET status='confirmed', paid_kind=?, paid_amount=? "
-            "WHERE booking_id=? AND status='awaiting_payment'",
-            (kind, paid_amount, bid),
-        )
+        # Advance and legacy full payment are accepted only before
+        # the booking has been confirmed.
+        if kind in ("advance", "full"):
+            if booking["status"] == "awaiting_payment":
+                cutoff = (
+                    datetime.now() - timedelta(hours=hold_hours())
+                ).isoformat(timespec="seconds")
 
-        if updated.rowcount != 1:
+                if booking["created_at"] <= cutoff:
+                    if amount is not None and expected_link_id:
+                        c.execute(
+                            """
+                            UPDATE bookings
+                            SET status='payment_review',
+                                paid_kind=?,
+                                paid_amount=?,
+                                extra_paid_amount=?,
+                                extra_payment_link_id=?,
+                                payment_review_notified=0,
+                                payment_review_from_status='expired'
+                            WHERE booking_id=?
+                            """,
+                            (
+                                kind,
+                                paid_amount,
+                                paid_amount,
+                                expected_link_id,
+                                bid,
+                            ),
+                        )
+                    else:
+                        c.execute(
+                            "UPDATE bookings SET status='expired' "
+                            "WHERE booking_id=?",
+                            (bid,),
+                        )
+
+                    latest = c.execute(
+                        "SELECT * FROM bookings WHERE booking_id=?",
+                        (bid,),
+                    ).fetchone()
+
+                    return dict(latest), None, False
+
+                if kind == "advance":
+                    balance = max(
+                        0,
+                        round(float(booking["total"]) - paid_amount, 2),
+                    )
+
+                    payment_status = (
+                        "paid" if balance <= 0 else "balance_pending"
+                    )
+
+                    c.execute(
+                        """
+                        UPDATE bookings
+                        SET status='confirmed',
+                            paid_kind='advance',
+                            paid_amount=?,
+                            advance_paid_amount=?,
+                            balance_paid_amount=0,
+                            balance_due=?,
+                            payment_status=?
+                        WHERE booking_id=?
+                          AND status='awaiting_payment'
+                        """,
+                        (
+                            paid_amount,
+                            paid_amount,
+                            balance,
+                            payment_status,
+                            bid,
+                        ),
+                    )
+
+                    sibling = booking.get("link_id_full")
+
+                else:
+                    # Legacy full-payment link.
+                    c.execute(
+                        """
+                        UPDATE bookings
+                        SET status='confirmed',
+                            paid_kind='full',
+                            paid_amount=?,
+                            advance_paid_amount=0,
+                            balance_paid_amount=?,
+                            balance_due=0,
+                            payment_status='paid'
+                        WHERE booking_id=?
+                          AND status='awaiting_payment'
+                        """,
+                        (paid_amount, paid_amount, bid),
+                    )
+
+                    sibling = booking.get("link_id_adv")
+
+                latest = c.execute(
+                    "SELECT * FROM bookings WHERE booking_id=?",
+                    (bid,),
+                ).fetchone()
+
+                updated = dict(latest) if latest else None
+
+                return updated, sibling, bool(updated)
+
+            # An advance or full payment arriving after confirmation
+            # is an unexpected separate payment.
+            if amount is not None and expected_link_id:
+                c.execute(
+                    """
+                    UPDATE bookings
+                    SET status='payment_review',
+                        extra_paid_amount=?,
+                        extra_payment_link_id=?,
+                        payment_review_notified=0,
+                        payment_review_from_status='confirmed'
+                    WHERE booking_id=?
+                      AND status='confirmed'
+                    """,
+                    (paid_amount, expected_link_id, bid),
+                )
+
+                latest = c.execute(
+                    "SELECT * FROM bookings WHERE booking_id=?",
+                    (bid,),
+                ).fetchone()
+
+                return dict(latest), None, False
+
+            return booking, None, False
+
+        # Balance payment is accepted only after the advance has
+        # confirmed the booking.
+        if kind == "balance":
+            if (
+                booking["status"] != "confirmed"
+                or booking.get("payment_status") != "balance_pending"
+            ):
+                return booking, None, False
+
+            updated = c.execute(
+                """
+                UPDATE bookings
+                SET paid_kind='balance',
+                    paid_amount=COALESCE(advance_paid_amount, 0)+?,
+                    balance_paid_amount=?,
+                    balance_due=0,
+                    payment_status='paid'
+                WHERE booking_id=?
+                  AND status='confirmed'
+                  AND payment_status='balance_pending'
+                  AND (?='' OR link_id_balance=?)
+                """,
+                (
+                    paid_amount,
+                    paid_amount,
+                    bid,
+                    expected_link_id or "",
+                    expected_link_id or "",
+                ),
+            )
+
+            if updated.rowcount != 1:
+                latest = c.execute(
+                    "SELECT * FROM bookings WHERE booking_id=?",
+                    (bid,),
+                ).fetchone()
+
+                return dict(latest) if latest else booking, None, False
+
             latest = c.execute(
                 "SELECT * FROM bookings WHERE booking_id=?",
                 (bid,),
             ).fetchone()
 
-            return (
-                dict(latest) if latest else None,
-                None,
-                False,
-            )
+            return dict(latest), None, True
 
-        confirmed = dict(
-            c.execute(
-                "SELECT * FROM bookings WHERE booking_id=?",
-                (bid,),
-            ).fetchone()
-        )
-
-        sibling = (
-            confirmed.get("link_id_full")
-            if kind == "advance"
-            else confirmed.get("link_id_adv")
-        )
-
-        return confirmed, sibling, True
+        return booking, None, False
 
 
 def resolve_payment_review(bid: str):
@@ -780,6 +999,7 @@ def list_all(region=None):
 
 
 def awaiting_with_links():
+    """Return unpaid bookings and confirmed bookings awaiting balance payment."""
     hold = hold_hours()
 
     expire_stale(hold)
@@ -790,16 +1010,35 @@ def awaiting_with_links():
 
     with _db() as c:
         rows = c.execute(
-            "SELECT * FROM bookings WHERE "
-            "(status='awaiting_payment' OR (status='expired' AND created_at>?)) "
-            "AND (link_id_adv!='' OR link_id_full!='')",
+            """
+            SELECT *
+            FROM bookings
+            WHERE
+                (
+                    status='awaiting_payment'
+                    OR (status='expired' AND created_at>?)
+                    OR (
+                        status='confirmed'
+                        AND payment_status='balance_pending'
+                    )
+                )
+                AND (
+                    COALESCE(link_id_adv, '')!=''
+                    OR COALESCE(link_id_full, '')!=''
+                    OR COALESCE(link_id_balance, '')!=''
+                )
+            """,
             (late_cutoff,),
         ).fetchall()
 
     return [
         dict(r)
         for r in rows
-        if r["link_id_adv"] or r["link_id_full"]
+        if (
+            r["link_id_adv"]
+            or r["link_id_full"]
+            or r["link_id_balance"]
+        )
     ]
 
 

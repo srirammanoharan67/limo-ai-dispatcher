@@ -1,3 +1,4 @@
+
 """FastAPI service: booking decisions, manual reviews, payments and notifications."""
 import asyncio
 import hashlib
@@ -112,19 +113,17 @@ def _booking_contact_missing(req, cfg, dec, review=None):
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         missing.append("valid email")
 
-    # digits_for() normalizes local numbers to the configured country code.
-    # Accept international numbers in the normal 11-15 digit range.
     if not (digits and digits.isdigit() and 11 <= len(digits) <= 15):
         missing.append("valid phone number")
 
     if not clean(dec.get("pickup")):
         missing.append("pickup location")
 
-    # Every booking requires a drop location.
     if not clean(dec.get("drop")):
         missing.append("drop location")
 
     return name, email, digits, missing
+
 
 def _limit(request: Request, per_minute=30):
     ip = request.client.host if request.client else "?"
@@ -183,9 +182,11 @@ def _local_only(request: Request):
             "The Setup page only works on the computer that is running the app.",
         )
 
+
 @app.get("/api/health/live")
 def health_live():
     return {"ok": True}
+
 
 @app.get("/api/health")
 def health(request: Request):
@@ -280,47 +281,6 @@ def _safe_customer_email(to: str, subject: str, body: str, business_name: str):
         }
 
 
-def _tell_owner(req: dict, dec: dict, cfg: dict, email: str):
-    """Send the owner a summary of a newly created booking."""
-    try:
-        wa = (dec.get("links") or {}).get("whatsapp", "")
-        breakdown = dec.get("breakdown") or []
-
-        total = breakdown[2]["display"] if len(breakdown) > 2 else "-"
-        advance = breakdown[3]["display"] if len(breakdown) > 3 else "-"
-
-        body = "\n".join([
-            f"New booking {dec['booking_id']} ({cfg['business']['name']})",
-            "",
-            f"Customer: {req.get('from_name') or '-'}",
-            f"Phone: {req.get('from_phone') or (req.get('form') or {}).get('phone') or '-'}",
-            f"Email: {email or '-'}",
-            "",
-            f"Trip: {dec.get('date')} at {dec.get('pickup_time')}, "
-            f"{dec.get('passengers')} passengers",
-            f"From: {dec.get('pickup') or '-'}",
-            f"To: {dec.get('drop') or '-'}",
-            f"Vehicle: {dec.get('vehicle_label') or '-'}",
-            f"Total: {total}",
-            f"Advance: {advance}",
-            "",
-            "Send the customer this message on WhatsApp (one click):",
-            wa,
-            "",
-            "----- message sent to the customer -----",
-            dec.get("draft_reply", ""),
-        ])
-
-        _safe_owner_copy(
-            f"New booking {dec['booking_id']}",
-            body,
-            cfg["business"]["name"],
-        )
-
-    except Exception:
-        log.exception("Could not prepare owner booking notification")
-
-
 def _tell_owner_manual_review(review_id: str, req: dict, dec: dict, cfg: dict):
     """Notify the owner that a short-notice request needs approval."""
     try:
@@ -356,7 +316,6 @@ def _tell_owner_manual_review(review_id: str, req: dict, dec: dict, cfg: dict):
 
 
 def _manual_review_reply(review_id: str, req: dict, cfg: dict) -> str:
-    form = req.get("form") or {}
     first = (req.get("from_name") or "there").strip().split()[0]
 
     return (
@@ -676,9 +635,6 @@ def api_decide(msg: Message, request: Request):
 
     dec["links"] = contact_links(req, dec, cfg)
 
-    if msg.auto_send and dec.get("booking_id") and is_new:
-        _tell_owner(req, dec, cfg, email)
-
     return JSONResponse(
         json.loads(json.dumps(_public(dec), default=str))
     )
@@ -767,7 +723,6 @@ def approve_manual_review(
     _limit(request, 20)
     _admin(x_admin_key)
 
-    # Claiming prevents two simultaneous approvals of the same request.
     if not bookings.claim_manual_review(review_id):
         review = bookings.get_manual_review(review_id)
 
@@ -801,8 +756,6 @@ def approve_manual_review(
             raise HTTPException(422, "The request's region is no longer available.")
 
         cfg = store.cfg
-
-        # Recalculate using current time, current pricing and live availability.
         req["received_at"] = datetime.now().isoformat(timespec="minutes")
 
         dec = decide(
@@ -835,7 +788,6 @@ def approve_manual_review(
                 "The request has been returned to the pending queue.",
             )
 
-        # Use the validated details for booking, payment links and notifications.
         req["from_name"] = customer_name
         req["from_email"] = email
         req["from_phone"] = digits
@@ -862,7 +814,6 @@ def approve_manual_review(
         booking_created = True
         dec["booking_id"] = bid
 
-        # Mark the review approved once a booking record exists.
         resolved = bookings.resolve_manual_review(
             review_id,
             "approved",
@@ -881,8 +832,6 @@ def approve_manual_review(
                 "Please check the owner dashboard before retrying.",
             )
 
-        # A duplicate request must reuse the existing booking and never send
-        # another payment request or duplicate customer notification.
         if not is_new:
             return {
                 "review_id": review_id,
@@ -945,7 +894,6 @@ def approve_manual_review(
 
         dec["delivery"] = delivery
         dec["links"] = contact_links(req, dec, cfg)
-        _tell_owner(req, dec, cfg, email)
 
         return {
             "review_id": review_id,
@@ -957,7 +905,6 @@ def approve_manual_review(
         }
 
     except HTTPException:
-        # If no booking was created, do not leave the review locked.
         if not booking_created:
             try:
                 bookings.release_manual_review(review_id)
@@ -990,8 +937,6 @@ def reject_manual_review(
     _limit(request, 20)
     _admin(x_admin_key)
 
-    # Claim the review first. This prevents simultaneous rejection attempts
-    # from sending duplicate emails.
     if not bookings.claim_manual_review(review_id):
         existing = bookings.get_manual_review(review_id)
 
@@ -1009,8 +954,6 @@ def reject_manual_review(
         bookings.release_manual_review(review_id)
         raise HTTPException(404, "Manual review not found.")
 
-    # Resolve the review before attempting email delivery.
-    # An email failure must never undo the owner's rejection decision.
     resolved = bookings.resolve_manual_review(
         review_id,
         "rejected",
@@ -1046,7 +989,6 @@ def reject_manual_review(
 
     first_name = customer_name.split()[0] if customer_name else "there"
 
-    # Use the business name stored for the request's region.
     try:
         cfg = load_region(review["region"])
         business_name = cfg["business"]["name"]
@@ -1096,8 +1038,6 @@ def reject_manual_review(
         email_status = "skipped"
         email_detail = delivery["detail"]
 
-    # Save email delivery separately from the rejection decision.
-    # This also makes the result visible in GET /api/manual-reviews.
     try:
         bookings.set_manual_review_email_status(
             review_id,
@@ -1132,17 +1072,30 @@ def reject_manual_review(
 
 
 def check_payments() -> int:
-    """Check unpaid Razorpay links and confirm payments."""
+    """Check advance, legacy full, and balance payment links."""
     done = 0
 
     for booking in bookings.awaiting_with_links():
-        for kind, link_id in (
-            ("advance", booking["link_id_adv"]),
-            ("full", booking["link_id_full"]),
+        if (
+            booking.get("status") == "confirmed"
+            and booking.get("payment_status") == "balance_pending"
         ):
-            status = payments.fetch_link(link_id) if link_id else None
+            links = (
+                ("balance", booking.get("link_id_balance")),
+            )
+        else:
+            links = (
+                ("advance", booking.get("link_id_adv")),
+                ("full", booking.get("link_id_full")),
+            )
 
-            if status and status["status"] == "paid":
+        for kind, link_id in links:
+            if not link_id:
+                continue
+
+            status = payments.fetch_link(link_id)
+
+            if status and status.get("status") == "paid":
                 result = _confirm_paid(
                     booking["booking_id"],
                     kind,
@@ -1202,7 +1155,7 @@ def _confirm_paid(
     amount,
     expected_link_id: str | None = None,
 ):
-    """Confirm payment once, then safely attempt notifications."""
+    """Confirm a payment once and send one combined customer notification."""
     booking, sibling, newly_confirmed = bookings.mark_paid(
         booking_id,
         kind,
@@ -1247,38 +1200,153 @@ def _confirm_paid(
             "delivery": None,
         }
 
-    paid_amount = booking["paid_amount"]
-
-    try:
-        payments.cancel_link(sibling)
-    except Exception:
-        log.exception("Could not cancel sibling payment link for %s", booking_id)
+    # Cancel only an obsolete sibling payment link.
+    if kind in ("advance", "full") and sibling:
+        try:
+            payments.cancel_link(sibling)
+        except Exception:
+            log.exception(
+                "Could not cancel sibling payment link for %s",
+                booking_id,
+            )
 
     cfg = load_store(booking["region"]).cfg
-    message = confirmation_reply(booking, cfg, kind, paid_amount)
-    subject = f"Booking {booking_id} confirmed"
+    paid_amount = booking["paid_amount"]
+    balance_link_url = None
 
-    bookings.set_email_content(booking_id, subject, message)
+    # Create the balance link after receiving an advance.
+    # Do not send a separate balance email.
+    if (
+        kind == "advance"
+        and booking.get("payment_status") == "balance_pending"
+        and float(booking.get("balance_due") or 0) > 0
+    ):
+        if bookings.claim_balance_link(booking_id):
+            try:
+                balance = float(booking.get("balance_due") or 0)
+
+                balance_link = payments.create_balance_payment_link(
+                    cfg,
+                    booking_id,
+                    balance,
+                    booking.get("customer_name") or "",
+                    booking.get("email") or "",
+                    digits_for(
+                        booking.get("phone"),
+                        cfg["country_code"],
+                    ),
+                )
+
+                if not balance_link:
+                    bookings.release_balance_link_claim(booking_id)
+                    log.error(
+                        "Could not create balance payment link for %s",
+                        booking_id,
+                    )
+
+                elif bookings.set_balance_link(booking_id, balance_link):
+                    balance_link_url = balance_link["url"]
+
+                else:
+                    # The provider link exists, but saving it failed.
+                    # Keep the claim locked to prevent duplicate links.
+                    log.error(
+                        "Balance link was created but could not be saved for %s",
+                        booking_id,
+                    )
+
+            except Exception:
+                bookings.release_balance_link_claim(booking_id)
+                log.exception(
+                    "Balance link creation failed for %s",
+                    booking_id,
+                )
+
+    # Refresh the booking so an existing balance link can also be included.
+    latest_booking = bookings.get(booking_id) or booking
+    booking = latest_booking
+
+    if (
+        kind == "advance"
+        and booking.get("payment_status") == "balance_pending"
+        and not balance_link_url
+    ):
+        balance_link_url = booking.get("pay_link_balance") or None
+
+    # A balance payment completes the original booking payment.
+    confirmation_kind = "full" if kind == "balance" else kind
+
+    message = confirmation_reply(
+        booking,
+        cfg,
+        confirmation_kind,
+        paid_amount,
+        balance_link=balance_link_url,
+    )
+
+    subject = (
+        f"Payment received - booking {booking_id}"
+        if kind == "advance"
+        else f"Booking {booking_id} confirmed"
+    )
+
+    bookings.set_email_content(
+        booking_id,
+        subject,
+        message,
+    )
+
+    # Save the same combined message for the balance resend action.
+    if (
+        kind == "advance"
+        and booking.get("payment_status") == "balance_pending"
+        and balance_link_url
+    ):
+        bookings.set_balance_email_content(
+            booking_id,
+            subject,
+            message,
+        )
 
     try:
         delivery = notify.deliver(
             message,
             subject,
-            booking["email"],
-            digits_for(booking["phone"], cfg["country_code"]),
+            booking.get("email") or "",
+            digits_for(
+                booking.get("phone"),
+                cfg["country_code"],
+            ),
             cfg["business"]["name"],
         )
     except Exception:
-        log.exception("Payment confirmation notification failed for %s", booking_id)
+        log.exception(
+            "Payment confirmation notification failed for %s",
+            booking_id,
+        )
         delivery = {
             "email": {"status": "failed"},
             "whatsapp": {"status": "failed"},
         }
 
+    email_status = (
+        delivery.get("email") or {}
+    ).get("status", "failed")
+
     bookings.set_email_status(
         booking_id,
-        (delivery.get("email") or {}).get("status", "failed"),
+        email_status,
     )
+
+    if (
+        kind == "advance"
+        and booking.get("payment_status") == "balance_pending"
+        and balance_link_url
+    ):
+        bookings.set_balance_email_status(
+            booking_id,
+            email_status,
+        )
 
     return {
         "confirmed": True,
@@ -1291,7 +1359,7 @@ def _confirm_paid(
 def mark_paid(
     request: Request,
     booking_id: str,
-    kind: str = Query("advance", pattern="^(advance|full)$"),
+    kind: str = Query("advance", pattern="^(advance|full|balance)$"),
     x_admin_key: str | None = Header(None),
 ):
     """Owner-only option for payments received by UPI or bank transfer."""
@@ -1322,9 +1390,10 @@ def mark_paid(
 def resend_booking_email(
     request: Request,
     booking_id: str,
+    kind: str = Query("booking", pattern="^(booking|balance)$"),
     x_admin_key: str | None = Header(None),
 ):
-    """Owner-only retry for a booking confirmation email."""
+    """Owner-only retry for booking or balance payment email."""
     _limit(request, 20)
     _admin(x_admin_key)
 
@@ -1334,39 +1403,107 @@ def resend_booking_email(
         raise HTTPException(404, "No such booking.")
 
     customer_email = (booking.get("email") or "").strip()
-    subject = (booking.get("email_subject") or "").strip()
-    body = booking.get("email_body") or ""
 
     if not customer_email:
-        raise HTTPException(409, "This booking has no customer email address.")
-
-    if not subject or not body:
-        raise HTTPException(409, "No saved booking email is available to resend.")
-
-    try:
-        cfg = load_store(booking["region"]).cfg
-
-        delivery = notify.deliver(
-            body,
-            subject,
-            customer_email,
-            digits_for(booking.get("phone"), cfg["country_code"]),
-            cfg["business"]["name"],
+        raise HTTPException(
+            409,
+            "This booking has no customer email address.",
         )
 
-        email_result = delivery.get("email") or {"status": "failed"}
+    if kind == "balance":
+        if (
+            booking.get("status") != "confirmed"
+            or booking.get("payment_status") != "balance_pending"
+        ):
+            raise HTTPException(
+                409,
+                "This booking is not awaiting balance payment.",
+            )
 
-    except Exception:
-        log.exception("Booking email retry failed for %s", booking_id)
-        email_result = {"status": "failed"}
+        if not booking.get("pay_link_balance"):
+            raise HTTPException(
+                409,
+                "No balance payment link is available.",
+            )
 
-    bookings.set_email_status(
-        booking_id,
-        email_result.get("status", "failed"),
-    )
+        subject = (
+            booking.get("balance_email_subject") or ""
+        ).strip()
+        body = booking.get("balance_email_body") or ""
+
+        if not subject or not body:
+            raise HTTPException(
+                409,
+                "No saved balance email is available to resend.",
+            )
+
+        try:
+            cfg = load_store(booking["region"]).cfg
+
+            email_result = notify.send_email(
+                customer_email,
+                subject,
+                body,
+                cfg["business"]["name"],
+            )
+
+        except Exception:
+            log.exception(
+                "Balance email retry failed for %s",
+                booking_id,
+            )
+            email_result = {"status": "failed"}
+
+        bookings.set_balance_email_status(
+            booking_id,
+            email_result.get("status", "failed"),
+        )
+
+    else:
+        subject = (
+            booking.get("email_subject") or ""
+        ).strip()
+        body = booking.get("email_body") or ""
+
+        if not subject or not body:
+            raise HTTPException(
+                409,
+                "No saved booking email is available to resend.",
+            )
+
+        try:
+            cfg = load_store(booking["region"]).cfg
+
+            delivery = notify.deliver(
+                body,
+                subject,
+                customer_email,
+                digits_for(
+                    booking.get("phone"),
+                    cfg["country_code"],
+                ),
+                cfg["business"]["name"],
+            )
+
+            email_result = (
+                delivery.get("email") or {"status": "failed"}
+            )
+
+        except Exception:
+            log.exception(
+                "Booking email retry failed for %s",
+                booking_id,
+            )
+            email_result = {"status": "failed"}
+
+        bookings.set_email_status(
+            booking_id,
+            email_result.get("status", "failed"),
+        )
 
     return {
         "booking_id": booking_id,
+        "kind": kind,
         "email": email_result,
     }
 
@@ -1389,7 +1526,6 @@ def resolve_booking_payment_review(
     if booking.get("status") != "payment_review":
         raise HTTPException(409, "This booking does not require payment review.")
 
-    # The owner must verify/refund the additional payment in Razorpay first.
     resolved = bookings.resolve_payment_review(booking_id)
 
     if not resolved:
@@ -1417,7 +1553,6 @@ def cancel_booking(
     if not booking:
         raise HTTPException(404, "No such booking.")
 
-    # Claim the cancellation atomically. Only one request can send the email.
     updated = bookings.claim_booking_cancellation(booking_id)
 
     if not updated:
@@ -1447,8 +1582,6 @@ def cancel_booking(
             "Only bookings waiting for payment can be cancelled here.",
         )
 
-    # Cancel each Razorpay link independently. One failure must not prevent
-    # the other link from being checked.
     advance_result = payments.cancel_link(
         booking.get("link_id_adv")
     ) or {
@@ -1463,15 +1596,13 @@ def cancel_booking(
         "detail": "No cancellation result was returned.",
     }
 
-
     bookings.set_payment_link_cancellation_status(
         booking_id,
         "advance",
         advance_result["status"],
         advance_result.get("detail", ""),
     )
-    # Prepare a separate cancellation email. Do not overwrite the original
-    # booking email status or saved booking email.
+
     customer_email = (booking.get("email") or "").strip()
 
     try:
@@ -1544,7 +1675,6 @@ def cancel_booking(
     }
 
 
-
 @app.post("/api/razorpay-webhook")
 async def razorpay_webhook(request: Request):
     """Verify Razorpay's signature before processing a payment notification."""
@@ -1594,7 +1724,7 @@ async def razorpay_webhook(request: Request):
     reference = entity.get("reference_id") or ""
     booking_id, separator, tag = reference.rpartition("-")
 
-    if not separator or not booking_id or tag not in ("A", "F"):
+    if not separator or not booking_id or tag not in ("A", "F", "B"):
         return {
             "ok": True,
             "ignored": "unknown reference",
@@ -1631,7 +1761,7 @@ async def razorpay_webhook(request: Request):
     result = await run_in_threadpool(
         _confirm_paid,
         booking_id,
-        "advance" if tag == "A" else "full",
+        {"A": "advance", "F": "full", "B": "balance"}[tag],
         amount,
         expected_link_id=link_id,
     )
@@ -1719,6 +1849,7 @@ def setup_test_email(body: TestEmail, request: Request):
         or os.getenv("BREVO_SENDER_EMAIL", "")
         or os.getenv("OWNER_EMAIL", "")
     )
+
     if not to:
         raise HTTPException(
             422,

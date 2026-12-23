@@ -572,17 +572,25 @@ function bookingCard(b){
  let paymentStatus='Payment status: '+status.replaceAll('_',' ');
 
  if(status==='confirmed'){
-  paymentStatus='Payment received';
+  if(b.payment_status==='balance_pending'){
+   paymentStatus='Advance received - Balance pending';
+  }else if(b.payment_status==='paid'){
+   paymentStatus='Fully paid';
+  }else if(b.payment_status==='legacy_confirmed'){
+   paymentStatus='Confirmed (legacy payment)';
+  }else{
+   paymentStatus='Payment received';
+  }
 
   if(b.paid_kind){
-   paymentStatus+=' · '+String(b.paid_kind).replaceAll('_',' ');
+   paymentStatus+=' - '+String(b.paid_kind).replaceAll('_',' ');
   }
 
   if(b.paid_amount!==undefined&&b.paid_amount!==null){
-   paymentStatus+=' · '+money(b.paid_amount,b);
+   paymentStatus+=' - '+money(b.paid_amount,b);
   }
  }else if(status==='awaiting_payment'){
-  paymentStatus='Awaiting payment';
+  paymentStatus='Awaiting advance payment';
  }else if(status==='payment_review'){
   paymentStatus='Payment review required';
  }else if(status==='expired'){
@@ -594,6 +602,11 @@ function bookingCard(b){
  const showPaymentLinks=
   (status==='awaiting_payment'||status==='payment_review')&&
   (b.pay_link||b.pay_link_full);
+
+ const showBalanceLink=
+  status==='confirmed'&&
+  b.payment_status==='balance_pending'&&
+  !!b.pay_link_balance;
 
  return `<div class="card">
   <div class="top">
@@ -617,9 +630,23 @@ function bookingCard(b){
   <div class="mut">${esc(b.pickup||'-')} → ${esc(b.drop_loc||'-')}</div>
 
   <div style="margin-top:6px">
-   Total <b>${money(b.total,b)}</b> ·
-   Advance <b>${money(b.deposit,b)}</b>
+    Total <b>${money(b.total,b)}</b> ·
+    Advance <b>${money(b.deposit,b)}</b>
   </div>
+
+  ${status==='confirmed'?`
+  <div style="margin-top:6px">
+    Advance received:
+    <b>${money(b.advance_paid_amount||0,b)}</b>
+    · Balance paid:
+    <b>${money(b.balance_paid_amount||0,b)}</b>
+  </div>
+  ${b.payment_status==='balance_pending'?`
+    <div style="margin-top:6px">
+    Remaining balance:
+    <b>${money(b.balance_due||0,b)}</b>
+    </div>`:''}
+  `:''}
 
   <div class="payment-box">
    <div class="payment-title">Payment information</div>
@@ -661,7 +688,19 @@ function bookingCard(b){
      Check the actual payment status before confirming a booking.
     </p>
    `:''}
-
+    ${showBalanceLink?`
+ <div class="actions">
+  <a class="btn payment-btn full"
+   href="${esc(b.pay_link_balance)}"
+   target="_blank"
+   rel="noopener noreferrer">
+   Open balance payment link
+  </a>
+ </div>
+ <div class="mut">
+  Balance email: <b>${esc(b.balance_email_status||'not sent')}</b>
+ </div>
+`:''}
    ${status==='payment_review'?`
     <div class="msg bad">
      Additional/late payment recorded:
@@ -674,13 +713,16 @@ function bookingCard(b){
    ${b.phone?`<a class="btn wa" target="_blank" rel="noopener" href="${wa(b)}">WhatsApp</a>`:''}
 
    ${b.email&&b.email_body?`<button class="ghost" data-email="${esc(b.booking_id)}">Resend customer email</button>`:''}
-
+   ${status==='confirmed'&&b.payment_status==='balance_pending'&&b.pay_link_balance&&b.balance_email_status!=='sent'?`<button class="ghost" data-balance-email="${esc(b.booking_id)}">Resend balance email</button>`:''}
    ${status==='payment_review'?`<button class="ghost" data-resolve="${esc(b.booking_id)}">Clear review (payment resolved)</button>`:''}
 
    ${status==='awaiting_payment'?`
-    <button class="ghost" data-id="${esc(b.booking_id)}" data-k="advance">Mark advance paid</button>
-    <button class="ghost" data-id="${esc(b.booking_id)}" data-k="full">Mark full paid</button>
-    <button class="danger" data-cancel="${esc(b.booking_id)}">Cancel unpaid hold</button>`:''}
+      <button class="ghost" data-id="${esc(b.booking_id)}" data-k="advance">Mark advance paid</button>
+      <button class="ghost" data-id="${esc(b.booking_id)}" data-k="full">Mark full paid</button>
+      <button class="danger" data-cancel="${esc(b.booking_id)}">Cancel unpaid hold</button>`:''}
+
+    ${status==='confirmed'&&b.payment_status==='balance_pending'?`
+      <button class="ghost" data-id="${esc(b.booking_id)}" data-k="balance">Mark balance paid</button>`:''}
   </div>
  </div>`;
 }
@@ -715,6 +757,7 @@ function renderBookings(){
 
  bindBookingActions();
 }
+
 
 function bindBookingActions(){
 
@@ -791,6 +834,7 @@ function bindBookingActions(){
   };
  });
 
+ // Resend original booking email.
  document.querySelectorAll('button[data-email]').forEach(btn=>{
   btn.onclick=async()=>{
    btn.disabled=true;
@@ -817,6 +861,35 @@ function bindBookingActions(){
    }
   };
  });
+
+ // Resend balance email only.
+ document.querySelectorAll('button[data-balance-email]').forEach(btn=>{
+  btn.onclick=async()=>{
+   btn.disabled=true;
+   btn.textContent='Sending...';
+
+   try{
+    const r=await fetch(
+     `/api/bookings/${encodeURIComponent(btn.dataset.balanceEmail)}/resend-email?kind=balance`,
+     {method:'POST',headers:H()}
+    );
+    const j=await responseJson(r);
+
+    if(!r.ok)throw new Error(j.detail||'Balance email could not be sent.');
+
+    showMessage(
+     'Balance email status: '+(j.email?.status||'request completed'),
+     'ok'
+    );
+    await loadDashboard();
+   }catch(e){
+    showMessage(e.message,'bad');
+    btn.disabled=false;
+    btn.textContent='Resend balance email';
+   }
+  };
+ });
+
 }
 
 async function loadBookings(){

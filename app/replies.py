@@ -132,23 +132,76 @@ def build_reply(dec, first, info, cfg):
     return "\n".join(lines) + sign
 
 
-def confirmation_reply(b, cfg, kind="advance", amount=None):
-    """Sent when the advance (or the full amount) has been paid."""
+def confirmation_reply(
+    b,
+    cfg,
+    kind="advance",
+    amount=None,
+    balance_link=None,
+):
+    """Sent when the advance or full amount has been paid."""
     biz = cfg["business"]["name"]
     cls = cfg["labels"].get(b["vehicle_class"], b["vehicle_class"])
     first = (b.get("customer_name") or "there").split()[0]
-    paid = amount if amount is not None else (b["total"] if kind == "full" else b["deposit"])
+    paid = amount if amount is not None else (
+        b["total"] if kind == "full" else b["deposit"]
+    )
+
     if kind == "full" or paid >= b["total"] - 0.01:
-        paid_line = f"Thank you, we have received your full payment of {money(paid, cfg)}."
+        paid_line = (
+            f"Thank you, we have received your full payment of "
+            f"{money(paid, cfg)}."
+        )
         due_line = "Nothing more is due for this trip."
     else:
-        paid_line = f"Thank you, we have received your advance payment of {money(paid, cfg)}."
-        due_line = f"The balance of {money(b['total'] - paid, cfg)} is payable on the trip day before pickup."
-    lines = [f"Hi {first},", "", f"{paid_line} Your booking {b['booking_id']} is confirmed.", "",
-             f"  Date: {_d(b['trip_date'], cfg)} at {_hm(b['trip_time'])}", f"  Vehicle: {cls}", f"  Passengers: {b['passengers']}"]
+        paid_line = (
+            f"Thank you, we have received your advance payment of "
+            f"{money(paid, cfg)}."
+        )
+        remaining = money(b["total"] - paid, cfg)
+
+        if balance_link:
+            due_line = (
+                f"The remaining balance is {remaining}. "
+                "Please pay it using the secure link below."
+            )
+        else:
+            due_line = (
+                f"The balance of {remaining} is payable on the trip day "
+                "before pickup."
+            )
+
+    lines = [
+        f"Hi {first},",
+        "",
+        f"{paid_line} Your booking {b['booking_id']} is confirmed.",
+        "",
+        f"  Date: {_d(b['trip_date'], cfg)} at {_hm(b['trip_time'])}",
+        f"  Vehicle: {cls}",
+        f"  Passengers: {b['passengers']}",
+    ]
+
     if b.get("pickup"):
         lines.append(f"  Pickup: {b['pickup']}")
+
     if b.get("drop_loc"):
         lines.append(f"  Drop: {b['drop_loc']}")
-    lines += ["", due_line, "Driver and vehicle details will be shared before the trip.", "", "Best regards,", biz]
+
+    lines += ["", due_line]
+
+    if balance_link:
+        lines += [
+            "",
+            "Remaining balance payment link:",
+            balance_link,
+        ]
+
+    lines += [
+        "",
+        "Driver and vehicle details will be shared before the trip.",
+        "",
+        "Best regards,",
+        biz,
+    ]
+
     return "\n".join(lines)
