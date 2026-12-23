@@ -244,13 +244,38 @@ def test_not_eligible_sends_nothing(api):
     assert d["action"] == "quote" and "booking_id" not in d and sent == []
 
 
+
 def test_unpaid_booking_holds_the_vehicle(api):
     c, _ = api
-    first = c.post("/api/decide", json=book_payload(form={**chennai()["form"], "passengers": "28", "drop_location": ""})).json()
-    assert first["vehicle_class"] == "bus_30_ac"                                   # only one 30-seater in the fleet
-    second = c.post("/api/decide", json=book_payload(from_email="other@example.com", from_phone="9000000009",
-                                                     form={**chennai()["form"], "passengers": "28"})).json()
-    assert second["action"] == "decline" and second["reason"] == "fully_booked"  # held by the first booking
+
+    first = c.post(
+        "/api/decide",
+        json=book_payload(
+            form={
+                **chennai()["form"],
+                "passengers": "28",
+                "drop_location": "Chennai Central Railway Station",
+            },
+        ),
+    ).json()
+
+    assert first["vehicle_class"] == "bus_30_ac"
+
+    second = c.post(
+        "/api/decide",
+        json=book_payload(
+            from_email="other@example.com",
+            from_phone="9000000009",
+            form={
+                **chennai()["form"],
+                "passengers": "28",
+                "drop_location": "Chennai Central Railway Station",
+            },
+        ),
+    ).json()
+
+    assert second["action"] == "decline"
+    assert second["reason"] == "fully_booked"
 
 
 def test_owner_marks_paid_once_and_customer_is_told_once(api):  # manual option for UPI / bank transfers
@@ -272,9 +297,26 @@ def test_owner_marks_paid_once_and_customer_is_told_once(api):  # manual option 
 
 def test_send_limits_stop_spam(api):
     c, _ = api
-    codes = [c.post("/api/decide", json=book_payload(from_email=f"u{i}@example.com", from_phone=f"90000000{i:02d}",
-                    form={**chennai()["form"], "date": f"2027-06-{10 + i}", "passengers": "3"})).status_code for i in range(7)]
-    assert codes[:5] == [200] * 5 and 429 in codes[5:]
+
+    codes = [
+        c.post(
+            "/api/decide",
+            json=book_payload(
+                from_email=f"u{i}@example.com",
+                from_phone=f"90000000{i:02d}",
+                form={
+                    **chennai()["form"],
+                    "date": f"2027-06-{10 + i}",
+                    "passengers": "3",
+                    "drop_location": "Chennai Central Railway Station",
+                },
+            ),
+        ).status_code
+        for i in range(7)
+    ]
+
+    assert codes[:5] == [200] * 5
+    assert 429 in codes[5:]
 
 
 def test_trip_types_and_drop_outstation(api):
@@ -400,9 +442,24 @@ def test_public_reply_hides_internal_details(api, monkeypatch):
     assert "internal_note" not in d and "customer_flags" not in d and sent == []
     from app import notify
     monkeypatch.setattr(notify, "send_email", lambda *a: {"status": "failed", "detail": "401 key sk-SECRET-123 rejected"})
-    d = c.post("/api/decide", json=book_payload(from_email="x@example.com", from_phone="9111111111",
-                                                form={**chennai()["form"], "passengers": "3", "date": "2027-07-01"})).json()
-    assert d["delivery"]["email"]["status"] == "failed" and "SECRET" not in json.dumps(d)
+
+    d = c.post(
+        "/api/decide",
+        json=book_payload(
+            from_email="x@example.com",
+            from_phone="9111111111",
+            form={
+                **chennai()["form"],
+                "passengers": "3",
+                "date": "2027-07-01",
+                "drop_location": "Chennai Central Railway Station",
+            },
+        ),
+    ).json()
+
+    assert d["delivery"]["email"]["status"] == "failed"
+    assert "SECRET" not in json.dumps(d)
+
 
 
 # ------------------------------------------------------------------ automatic booking needs an email; payments are detected by themselves; owner page

@@ -82,21 +82,21 @@ pre.msg{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);b
   <h2><span class="n">2</span>Pickup and drop</h2>
   <button class="btn ghost loc" id="loc" type="button">📍 Use my current location</button>
   <div class="note" id="locStatus"></div>
-  <div class="field" id="fAddr" style="margin-top:12px"><label for="addr" id="addrLabel">Pickup address or place</label><input id="addr" placeholder="e.g. 12, 2nd Main Road, Adyar"></div>
-  <div class="field"><label for="city">Pickup city / area</label><input id="city" list="cities" autocomplete="off"><datalist id="cities"></datalist></div>
+  <div class="field" id="fAddr" style="margin-top:12px"><label for="addr" id="addrLabel">Pickup address or place *</label><input id="addr" required placeholder="e.g. 12, 2nd Main Road, Adyar"></div>
+  <div class="field" id="fCity"><label for="city">Pickup city / area *</label><input id="city" required list="cities" autocomplete="off"><datalist id="cities"></datalist></div>
   <div class="row wrap">
-   <div class="field"><label for="drop">Drop location (optional)</label><input id="drop" placeholder="e.g. Central Railway Station"></div>
+   <div class="field" id="fDrop"><label for="drop">Drop location *</label><input id="drop" required placeholder="e.g. Central Railway Station"></div>
    <div class="field"><label for="dropcity">Drop city (if different)</label><input id="dropcity" list="cities" autocomplete="off"></div>
   </div>
  </section>
 
  <section class="card">
   <h2><span class="n">3</span>Your details</h2>
-  <div class="row wrap"><div class="field"><label for="name">Name</label><input id="name" autocomplete="name"></div>
-   <div class="field"><label for="phone">WhatsApp number</label><input id="phone" type="tel" autocomplete="tel" placeholder="98765 43210"></div></div>
-  <div class="field"><label for="email">Email (your quote and booking details are sent here)</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+  <div class="row wrap"><div class="field" id="fName"><label for="name">Name *</label><input id="name" required autocomplete="name" placeholder="Your full name"></div>
+   <div class="field" id="fPhone"><label for="phone">WhatsApp number *</label><input id="phone" required type="tel" autocomplete="tel" placeholder="98765 43210"></div></div>
+  <div class="field" id="fEmail"><label for="email">Email *</label><input id="email" required type="email" autocomplete="email" placeholder="you@example.com"></div>
   <div class="field"><label for="notes">Anything else we should know? (optional)</label><textarea id="notes"></textarea></div>
-  <p class="mut" style="margin:4px 0 14px">If your trip is possible, we book it and <b>email you the details automatically</b>.</p>
+ <p class="mut" style="margin:4px 0 14px">Please complete all required details to receive your quote. Booking confirmation and payment details will be provided after availability checks.</p>
   <button class="btn big" id="go" type="button">Get my quote</button>
 
  </section>
@@ -138,8 +138,19 @@ $('paxP').onclick=()=>{$('pax').value=Math.min(100,(+$('pax').value||0)+1);sync(
 
 // ---------- region + trip types
 function chipsOn(container,test){[...container.children].forEach(c=>c.classList.toggle('on',test(c)))}
-function setEvent(v){EVENT=v;chipsOn($('types'),c=>c.dataset.v===v);const a=v==='Airport';$('hoursBox').style.display=a?'none':'';
- $('addrLabel').textContent=a?'Pickup address or place (home, hotel… or the airport)':'Pickup address or place';sync()}
+function setEvent(v){
+ EVENT=v;
+ chipsOn($('types'),c=>c.dataset.v===v);
+
+ const a=v==='Airport';
+ $('hoursBox').style.display=a?'none':'';
+
+ $('addrLabel').textContent=a
+  ?'Pickup address or place (home, hotel… or the airport) *'
+  :'Pickup address or place *';
+
+ sync();
+}
 function setRegion(key,keep){
  R=REGIONS.find(r=>r.key===key)||REGIONS[0];chipsOn($('tabs'),c=>c.dataset.k===R.key);$('biz').textContent=R.business;
  $('cities').innerHTML=R.cities.map(c=>`<option>${esc(c)}</option>`).join('');if(!keep)$('city').value=R.default_city;
@@ -199,7 +210,9 @@ function render(d){
   h+=`<div class="panel"><b>Booking ${esc(d.booking_id)} ${statusLine}</b>${holdLine}
    <div>${em&&em.status==='sent'?'Email sent to '+esc(em.detail):em&&em.status==='skipped'?esc(em.detail):'Email not sent: '+esc(em?why(em):'no email service')+'. Use the WhatsApp button below.'}</div>${wa&&wa.status==='sent'?'<div>WhatsApp message sent.</div>':''}</div>`;
   if(d.pay_link)h+=`<div class="actions"><a class="btn" target="_blank" rel="noopener" href="${esc(d.pay_link)}">Pay the advance</a>${d.pay_link_full?`<a class="btn ghost" target="_blank" rel="noopener" href="${esc(d.pay_link_full)}">Pay the full amount</a>`:''}</div>`}
- if(d.needs_email)h+=`<div class="panel" style="background:rgba(245,158,11,.14)"><b>Add your email address to book this trip.</b> We then hold the vehicle and email you the details and payment links.</div>`;
+ if(d.needs_booking_details&&d.needs_booking_details.length){
+  h+=`<div class="panel" style="background:rgba(245,158,11,.14)"><b>More details are required before booking.</b><div>Please provide: ${d.needs_booking_details.map(x=>esc(x)).join(', ')}.</div></div>`;
+ }
  if(d.links&&d.links.whatsapp&&d.action!=='ask_customer')h+=`<div class="actions"><a class="btn wa" target="_blank" rel="noopener" href="${esc(d.links.whatsapp)}">💬 Send on WhatsApp</a></div>
   <p class="mut" style="margin:6px 0 0">WhatsApp opens with the message ready. Just press send.</p>`;
  if(lastReply&&d.action!=='ask_customer')h+=`<details class="adv" ${d.action==='quote'?'':'open'}><summary>View the message</summary><pre class="msg">${esc(lastReply)}</pre>
@@ -207,8 +220,48 @@ function render(d){
  $('out').innerHTML=h;
  const cp=$('cp');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(lastReply);cp.textContent='Copied ✔'}catch(e){cp.textContent='Select the text and copy'}};
  if(window.innerWidth<900)$('out').scrollIntoView({block:'start'})}
+function validateCustomerDetails(){
+ document.querySelectorAll('.err').forEach(e=>e.classList.remove('err'));
 
+ const checks=[
+  ['fName','name','Please enter your name.'],
+  ['fPhone','phone','Please enter your WhatsApp number.'],
+  ['fEmail','email','Please enter your email address.'],
+  ['fAddr','addr','Please enter your pickup address.'],
+  ['fCity','city','Please enter your pickup city or area.'],
+  ['fDrop','drop','Please enter your drop location.']
+ ];
+
+ for(const [boxId,inputId,message] of checks){
+  if(!$(inputId).value.trim()){
+   $(boxId).classList.add('err');
+   $('out').innerHTML=`<div class="panel" style="background:rgba(245,158,11,.14)"><b>Missing required details</b><div>${message}</div></div>`;
+   $(boxId).scrollIntoView({behavior:'smooth',block:'center'});
+   return false;
+  }
+ }
+
+ const email=$('email').value.trim();
+ if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){
+  $('fEmail').classList.add('err');
+  $('out').innerHTML='<div class="panel"><b>Please enter a valid email address.</b></div>';
+  $('fEmail').scrollIntoView({behavior:'smooth',block:'center'});
+  return false;
+ }
+
+ const phoneDigits=$('phone').value.replace(/\D/g,'');
+ if(phoneDigits.length<10||phoneDigits.length>15){
+  $('fPhone').classList.add('err');
+  $('out').innerHTML='<div class="panel"><b>Please enter a valid WhatsApp number.</b></div>';
+  $('fPhone').scrollIntoView({behavior:'smooth',block:'center'});
+  return false;
+ }
+
+ return true;
+}
 $('go').onclick=async()=>{
+ if(!validateCustomerDetails())return;
+
  const btn=$('go');btn.disabled=true;btn.textContent='Checking…';$('out').innerHTML='<div class="empty-state"><div class="big">⏳</div>Working out your price…</div>';
  const notes=$('notes').value.trim(),air=EVENT==='Airport';
  const payload={region:R.key,from_name:$('name').value,from_email:$('email').value,from_phone:$('phone').value,subject:'Web booking request',

@@ -120,10 +120,9 @@ def _booking_contact_missing(req, cfg, dec, review=None):
     if not clean(dec.get("pickup")):
         missing.append("pickup location")
 
-    # Non-airport trips are hourly rentals in the current pricing engine,
-    # so drop-off is optional. Airport trips require a destination.
-    if dec.get("is_airport") and not clean(dec.get("drop")):
-        missing.append("airport destination")
+    # Every booking requires a drop location.
+    if not clean(dec.get("drop")):
+        missing.append("drop location")
 
     return name, email, digits, missing
 
